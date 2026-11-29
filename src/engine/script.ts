@@ -805,6 +805,67 @@ export function templatesForLanguage(lang: LanguageId): VideoTemplate[] {
   });
 }
 
+export type SpokenLanguage = "tamil" | "english" | "hindi" | "telugu";
+export type ScriptChoice = "native" | "latin";
+
+export const SPOKEN_LANGUAGES: Array<{
+  id: SpokenLanguage;
+  name: string;
+  native: string;
+  hasLatinSub: boolean;
+  nativeSubLabel?: string;
+  latinSubLabel?: string;
+}> = [
+  {
+    id: "tamil",
+    name: "Tamil",
+    native: "தமிழ்",
+    hasLatinSub: true,
+    nativeSubLabel: "தமிழ் (Tamil letters)",
+    latinSubLabel: "Tanglish (English letters)",
+  },
+  { id: "english", name: "English", native: "English", hasLatinSub: false },
+  {
+    id: "hindi",
+    name: "Hindi",
+    native: "हिन्दी",
+    hasLatinSub: true,
+    nativeSubLabel: "हिन्दी (Hindi letters)",
+    latinSubLabel: "Hinglish (English letters)",
+  },
+  { id: "telugu", name: "Telugu", native: "తెలుగు", hasLatinSub: false },
+];
+
+export function splitLanguageId(lang: LanguageId): { spoken: SpokenLanguage; subScript: ScriptChoice } {
+  if (lang === "tanglish") return { spoken: "tamil", subScript: "latin" };
+  if (lang === "hinglish") return { spoken: "hindi", subScript: "latin" };
+  if (lang === "tamil" || lang === "english" || lang === "hindi" || lang === "telugu") {
+    return { spoken: lang, subScript: "native" };
+  }
+  return { spoken: "tamil", subScript: "latin" };
+}
+
+export function joinLanguageId(spoken: SpokenLanguage, subScript: ScriptChoice): LanguageId {
+  if (spoken === "tamil") return subScript === "latin" ? "tanglish" : "tamil";
+  if (spoken === "hindi") return subScript === "latin" ? "hinglish" : "hindi";
+  return spoken;
+}
+
+const STARTER_SCRIPTS: Set<string> = (() => {
+  const set = new Set<string>();
+  const norm = (s: string) => s.replace(/\r\n/g, "\n").trim();
+  for (const s of Object.values(SAMPLES)) set.add(norm(s.script));
+  for (const lang of LANGUAGES) {
+    for (const tpl of templatesForLanguage(lang.id)) set.add(norm(tpl.script));
+  }
+  return set;
+})();
+
+/** True if `script` is still an unedited starter/sample script from any language. */
+export function isStarterScript(script: string): boolean {
+  return STARTER_SCRIPTS.has(script.replace(/\r\n/g, "\n").trim());
+}
+
 export function defaultProject(language: LanguageId = "tanglish"): Project {
   const sample = SAMPLES[language];
   return {

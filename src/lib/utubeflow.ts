@@ -11,7 +11,8 @@
  * For local testing of both apps: NEXT_PUBLIC_UTUBEFLOW_URL=http://localhost:5173 (and VITE_VIDEOMAKER_URL there).
  */
 
-export const UTUBEFLOW_URL = (process.env.NEXT_PUBLIC_UTUBEFLOW_URL || "https://utubeflow.codelove.in").replace(/\/$/, "");
+const isLocalHost = typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+export const UTUBEFLOW_URL = (process.env.NEXT_PUBLIC_UTUBEFLOW_URL || (isLocalHost ? "http://localhost:5173" : "https://utubeflow.codelove.in")).replace(/\/$/, "");
 const UTUBEFLOW_ORIGIN = new URL(UTUBEFLOW_URL).origin;
 
 const isUTubeFlowOrigin = (origin: string) =>
@@ -106,13 +107,13 @@ export function sendToUTubeFlow(video: SendVideo, onLinked: () => void): Promise
       reject(new Error(sent ? "UTubeFlow didn't confirm. Check its tab: sign in with Google there, then send again." : "UTubeFlow didn't answer. Sign in on its tab, keep it open, then press Send again."));
     }, 120_000);
     const onMessage = (e: MessageEvent) => {
-      if (e.origin !== UTUBEFLOW_ORIGIN || e.source !== tab) return;
+      if (!isUTubeFlowOrigin(e.origin) || e.source !== tab) return;
       const data = e.data as { type?: string; count?: unknown };
       if (data?.type === "utubeflow:hello") {
         onLinked();
-        tab.postMessage({ type: "videomaker:linked" }, UTUBEFLOW_ORIGIN);
+        tab.postMessage({ type: "videomaker:linked" }, e.origin);
         const clip = { name: video.fileName, type: video.blob.type || "video/mp4", blob: video.blob, title: video.title.slice(0, 100), description: video.description, index: 1 };
-        tab.postMessage({ type: "videomaker:clips", kind: video.kind, clips: [clip] }, UTUBEFLOW_ORIGIN);
+        tab.postMessage({ type: "videomaker:clips", kind: video.kind, clips: [clip] }, e.origin);
         sent = true;
       } else if (data?.type === "utubeflow:received") {
         done();

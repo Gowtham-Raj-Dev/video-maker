@@ -8,7 +8,8 @@
     "dev": "next dev -p 3010",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demos": "node scripts/generate-demos.mjs"
   },
   "dependencies": {
     "firebase": "^13.2.0",

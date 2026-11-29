@@ -68,8 +68,10 @@ export default function Home() {
             <a href="#how">How it works</a>
             <a href="#faq">FAQ</a>
           </nav>
-          <Link href="/editor/" className="btn btn-primary">Open editor</Link>
-          <ThemeToggle />
+          <div className="nav-actions">
+            <ThemeToggle />
+            <Link href="/editor/" className="btn btn-primary">Open editor</Link>
+          </div>
         </div>
       </header>
 

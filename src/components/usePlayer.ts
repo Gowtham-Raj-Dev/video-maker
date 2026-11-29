@@ -159,17 +159,24 @@ export function usePlayer(project: Project, timeline: Timeline, assets: Assets |
     (from: number) => {
       silence();
       const audio = (audioRef.current ??= new AudioContext());
-      void audio.resume();
-      if (timeline.audio) {
-        const buffer = audio.createBuffer(1, timeline.audio.length, MIX_RATE);
-        buffer.getChannelData(0).set(timeline.audio);
-        const source = audio.createBufferSource();
-        source.buffer = buffer;
-        source.connect(audio.destination);
-        source.start(0, from);
-        sourceRef.current = source;
-      }
+      const launchAudio = () => {
+        if (timeline.audio) {
+          const buffer = audio.createBuffer(1, timeline.audio.length, MIX_RATE);
+          buffer.getChannelData(0).set(timeline.audio);
+          const source = audio.createBufferSource();
+          source.buffer = buffer;
+          source.connect(audio.destination);
+          source.start(0, from);
+          sourceRef.current = source;
+        }
+        startRef.current = { clock: audio.currentTime, from };
+      };
       startRef.current = { clock: audio.currentTime, from };
+      if (audio.state === "suspended") {
+        void audio.resume().then(launchAudio);
+      } else {
+        launchAudio();
+      }
       if (video) {
         video.currentTime = videoTimeAt(project, video, from);
         void video.play().catch(() => {});

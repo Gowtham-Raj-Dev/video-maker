@@ -19,8 +19,8 @@ import { canEncodeMp4, exportMp4, exportRecording, toSrt, type Quality } from "@
 import { checkKey, fixScriptLanguage, keyReport, onPoolChange, scriptPrompt, speak, splitKeys, withPool, writeMeta, writeScript, type ScriptAsk, type VideoMeta } from "@/engine/gemini";
 import { decodeMono, loadVideo } from "@/engine/media";
 import {
-  ARMS, LANGUAGES, MOODS, SAMPLES, TRANSITIONS, cleanPastedScript, defaultProject, deleteLine, duplicateLine, languageProblems, moveLine, parseScript, splitDialogueLine, syncCast, templatesForLanguage, updateLine,
-  type LinePatch, type VideoTemplate,
+  ARMS, LANGUAGES, MOODS, SAMPLES, SPOKEN_LANGUAGES, TRANSITIONS, cleanPastedScript, defaultProject, deleteLine, duplicateLine, isStarterScript, joinLanguageId, languageProblems, moveLine, parseScript, splitDialogueLine, splitLanguageId, syncCast, templatesForLanguage, updateLine,
+  type LinePatch, type ScriptChoice, type VideoTemplate,
 } from "@/engine/script";
 import {
   clearVoices, createNewProjectRecord, deleteProjectRecord, getActiveProjectId, getClipMedia, getExportedVideo, getMedia, loadKeys, loadProjectsList, putClipMedia, putExportedVideo, putMedia, saveKeys, setActiveProjectId, upsertProjectRecord,
@@ -164,6 +164,63 @@ function Switch({ checked, onChange, children }: { checked: boolean; onChange: (
       <span>{children}</span>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
+  );
+}
+
+/** Voice-first language picker: chooses Tamil/English/Hindi/Telugu voice, then asks Tamil vs Tanglish (or Hindi vs Hinglish) subtitles explicitly. */
+function LanguageScriptPicker({
+  value,
+  onChange,
+  disabled,
+  compact,
+  label = "Voice language",
+}: {
+  value: LanguageId;
+  onChange: (next: LanguageId) => void;
+  disabled?: boolean;
+  compact?: boolean;
+  label?: string;
+}) {
+  const { spoken, subScript } = splitLanguageId(value);
+  const meta = SPOKEN_LANGUAGES.find((l) => l.id === spoken) ?? SPOKEN_LANGUAGES[0];
+  return (
+    <div className="grid gap-2">
+      <div>
+        <span className="lbl">{label}</span>
+        <div className="cv-lang-row" role="radiogroup" aria-label={label}>
+          {SPOKEN_LANGUAGES.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              aria-checked={spoken === l.id}
+              disabled={disabled}
+              onClick={() => onChange(joinLanguageId(l.id, l.hasLatinSub && spoken === l.id ? subScript : "native"))}
+            >
+              <b>{l.name}</b>
+              {!compact && <small>{l.native}</small>}
+            </button>
+          ))}
+        </div>
+      </div>
+      {meta.hasLatinSub && (
+        <div className="cv-sub-ask">
+          <span className="lbl" style={{ marginBottom: 4 }}>
+            How should the text subtitles appear?{" "}
+            <small style={{ fontWeight: 400, color: "var(--subtle)" }}>(Voice speaks {meta.name} for both)</small>
+          </span>
+          <Seg<ScriptChoice>
+            label="Subtitle text script"
+            value={subScript}
+            onChange={(sc) => !disabled && onChange(joinLanguageId(spoken, sc))}
+            items={[
+              { id: "native", name: meta.nativeSubLabel ?? meta.native },
+              { id: "latin", name: meta.latinSubLabel ?? "English letters" },
+            ]}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -378,18 +435,30 @@ export function Editor() {
     }
   }, [releaseAssets]);
 
-  // Initial load from localStorage.
+  // Initial load from localStorage (respecting ?lang= from Home language preview if still on a starter script).
   useEffect(() => {
     const list = loadProjectsList();
     const curId = getActiveProjectId();
     const active = list.find((p) => p.id === curId) ?? list[0];
+    const urlLang = new URLSearchParams(window.location.search).get("lang") as LanguageId | null;
+    let initialProj = active.project;
+    if (urlLang && urlLang in SAMPLES && active.project.language !== urlLang && isStarterScript(active.project.script)) {
+      const sample = SAMPLES[urlLang];
+      initialProj = {
+        ...active.project,
+        language: urlLang,
+        title: sample.title,
+        script: sample.script,
+        cast: syncCast(parseScript(sample.script).lines, []),
+      };
+    }
     setActiveProjectId(active.id);
     setProjectsList(list);
     setActiveId(active.id);
-    setProject(active.project);
+    setProject(initialProj);
     setKeysText(loadKeys());
     setLoaded(true);
-    void restoreProjectMedia(active.id, active.project);
+    void restoreProjectMedia(active.id, initialProj);
   }, [restoreProjectMedia]);
 
   useEffect(() => {
@@ -599,6 +668,10 @@ export function Editor() {
     }
     if (!keys.length) return needKey();
     player.prime();
+    if (voices && !fresh) {
+      if (thenPlay) player.playFrom(0);
+      return;
+    }
     void run(async (signal) => {
       await makeVoices(fresh, signal);
       autoPlayRef.current = thenPlay;
@@ -849,9 +922,52 @@ export function Editor() {
       // Auto-start playback with the free built-in voice right after creating or previewing a sample video.
       window.setTimeout(() => player.playFrom(0), 120);
     }
-    if (withVoice && lines.some((l) => !l.clipId)) {
-      setVoiceKick((n) => n + 1);
+  };
+
+  /**
+   * Switches Voice Language or Subtitle Script (Tamil <-> Tanglish, Hindi <-> Hinglish, English, Telugu).
+   * If the user hasn't customized their script yet, automatically switches the canvas preview video to that
+   * language's matching sample and plays its voice preview right away!
+   */
+  const switchLanguage = (nextLang: LanguageId, autoPreviewVoice = true) => {
+    if (nextLang === project.language) return;
+    player.stop();
+    setVoiced(null);
+    if (isStarterScript(project.script)) {
+      const sample = SAMPLES[nextLang];
+      const nextLines = parseScript(sample.script).lines;
+      const nextCast = syncCast(nextLines, []);
+      commitProject((p) => ({
+        ...p,
+        language: nextLang,
+        title: sample.title,
+        script: sample.script,
+        cast: nextCast,
+      }));
+      if (autoPreviewVoice) {
+        void cachedVoices(nextLines, nextCast).then((found) => {
+          const sigNext = JSON.stringify([nextLines.map((l) => [l.speaker, l.text]), nextCast.map((c) => [c.name, c.voice])]);
+          if (found) {
+            setVoiced({ sig: sigNext, voices: found });
+            autoPlayRef.current = true;
+          } else {
+            window.setTimeout(() => player.playFrom(0), 120);
+          }
+        });
+      }
+    } else {
+      set("language", nextLang);
     }
+  };
+
+  /** Preview the sample line for any language inside the New Video wizard before creating it. */
+  const previewLanguageVoice = (lang: LanguageId) => {
+    const tpl = templatesForLanguage(lang).find((t) => t.id === newDlg.templateId) ?? SAMPLES[lang];
+    const lines = parseScript(tpl.script).lines.filter((l) => !l.clipId);
+    const line = lines[0];
+    if (!line) return;
+    const cast = syncCast(lines, []);
+    speakFreeLine(line.text, line.caption, lang, speakerGender(line.speaker, cast), 0);
   };
 
   const duplicateSavedProject = (item: SavedVideoProject) => {
@@ -917,6 +1033,8 @@ export function Editor() {
   closeAiRef.current = closeAi;
 
   const applyScript = (script: string, title: string, withVoice: boolean) => {
+    player.stop();
+    setVoiced(null);
     setScript(script);
     const fallback = ai.topic.trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 60);
     set("title", title || fallback || project.title);
@@ -924,7 +1042,11 @@ export function Editor() {
     setAi((a) => ({ ...a, open: false, pasted: "", stage: "write", draft: "", draftTitle: "" }));
     setSelected(null);
     setTab("script");
-    if (withVoice) setVoiceKick((n) => n + 1);
+    if (withVoice) {
+      setVoiceKick((n) => n + 1);
+    } else if (parseScript(script).lines.some((l) => !l.clipId)) {
+      window.setTimeout(() => player.playFrom(0), 140);
+    }
   };
 
   useEffect(() => {
@@ -1634,14 +1756,12 @@ export function Editor() {
                     </span>
                     <ChevronRight size={18} aria-hidden="true" />
                   </button>
-                  <Field label="Sample videos & voices by language" hint="Pick a language, then click any template to load & hear Free Voice.">
-                    <Select<LanguageId>
-                      ariaLabel="Sample video language"
-                      value={activeSampleLang}
-                      onChange={setSampleLang}
-                      options={LANGUAGES.map((l) => ({ value: l.id, label: l.name, hint: l.native }))}
-                    />
-                  </Field>
+                  <LanguageScriptPicker
+                    label="Sample videos & voices by language"
+                    value={activeSampleLang}
+                    onChange={setSampleLang}
+                    compact
+                  />
                   <div>
                     <span className="lbl">
                       {LANGUAGES.find((l) => l.id === activeSampleLang)?.name} Sample Setup — click to load &amp; play
@@ -1683,9 +1803,29 @@ export function Editor() {
                     ))}
                   </div>
                 </div>
-                <Field label="Language" hint={language.hint}>
-                  <Select<LanguageId> ariaLabel="Language" value={project.language} onChange={(v) => set("language", v)} options={LANGUAGES.map((l) => ({ value: l.id, label: l.name, hint: l.native }))} />
-                </Field>
+                <LanguageScriptPicker
+                  label="Voice & Subtitle Language"
+                  value={project.language}
+                  onChange={(v) => switchLanguage(v, true)}
+                />
+                {!isStarterScript(project.script) && languageProblems(dialogueLines, project.language).length > 0 && (
+                  <div className="note note-info" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <span>Your script lines don&apos;t match {language.name}.</span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        player.stop();
+                        setVoiced(null);
+                        setScript(SAMPLES[project.language].script);
+                        set("title", SAMPLES[project.language].title);
+                        window.setTimeout(() => player.playFrom(0), 120);
+                      }}
+                    >
+                      <Play size={12} /> Load {language.name} Sample
+                    </button>
+                  </div>
+                )}
                 <button type="button" className="ai-cta" onClick={openAi} aria-haspopup="dialog">
                   <span className="ai-cta-icon" aria-hidden="true"><Sparkles size={18} /></span>
                   <span className="ai-cta-text">
@@ -2424,15 +2564,34 @@ export function Editor() {
               </header>
 
               <div className="dlg-body">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="lbl" htmlFor="nv-title">Video Title (optional)</label>
-                    <input id="nv-title" className="field" value={newDlg.title} onChange={(e) => setNewDlg((d) => ({ ...d, title: e.target.value }))} placeholder="My new reel…" maxLength={80} />
-                  </div>
-                  <Field label="Language">
-                    <Select<LanguageId> ariaLabel="Language" value={newDlg.language} onChange={(v) => setNewDlg((d) => ({ ...d, language: v }))} options={LANGUAGES.map((l) => ({ value: l.id, label: l.name, hint: l.native }))} />
-                  </Field>
+                <div>
+                  <label className="lbl" htmlFor="nv-title">Video Title (optional)</label>
+                  <input id="nv-title" className="field" value={newDlg.title} onChange={(e) => setNewDlg((d) => ({ ...d, title: e.target.value }))} placeholder="My new reel…" maxLength={80} />
                 </div>
+
+                <LanguageScriptPicker
+                  label="Voice & Subtitle Language"
+                  value={newDlg.language}
+                  disabled={writingNew}
+                  onChange={(v) => setNewDlg((d) => ({ ...d, language: v }))}
+                />
+
+                {(() => {
+                  const previewSample = templatesForLanguage(newDlg.language).find((t) => t.id === newDlg.templateId) ?? SAMPLES[newDlg.language];
+                  const firstLine = parseScript(previewSample.script).lines.find((l) => !l.clipId);
+                  const langLabel = LANGUAGES.find((l) => l.id === newDlg.language)?.name ?? newDlg.language;
+                  return (
+                    <div className="cv-preview-strip">
+                      <div>
+                        <b>{langLabel} Sample Preview · {previewSample.title}</b>
+                        <small>{firstLine ? `${firstLine.speaker}: ${firstLine.caption}` : previewSample.title}</small>
+                      </div>
+                      <button type="button" className="btn btn-sm" onClick={() => previewLanguageVoice(newDlg.language)} title="Hear sample voice for this language before creating">
+                        <Volume2 size={14} /> Preview Voice
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 <Field label="Video Format">
                   <Seg label="Video format" value={newDlg.format} onChange={(v) => setNewDlg((d) => ({ ...d, format: v }))} items={FORMATS} />
@@ -2609,12 +2768,18 @@ export function Editor() {
               <footer className="dlg-foot">
                 <button type="button" className="btn btn-ghost" disabled={writingNew} onClick={() => setNewDlg((d) => ({ ...d, open: false }))}>Cancel</button>
                 <span className="dlg-spacer" />
-                <button type="button" className={`btn ${keys.length > 0 ? "" : "btn-accent"}`} disabled={writingNew} onClick={() => createNewVideo({ title: newDlg.title, format: newDlg.format, language: newDlg.language, withVoice: false })}>
-                  <Play size={15} /> Create &amp; Play (Free Voice)
-                </button>
-                {keys.length > 0 && (
-                  <button type="button" className="btn btn-accent" disabled={writingNew} onClick={() => createNewVideo({ title: newDlg.title, format: newDlg.format, language: newDlg.language, withVoice: true })}>
-                    <Mic size={16} /> Create &amp; Generate AI Voice
+                {keys.length > 0 ? (
+                  <>
+                    <button type="button" className="btn" disabled={writingNew} onClick={() => createNewVideo({ title: newDlg.title, format: newDlg.format, language: newDlg.language, withVoice: false })}>
+                      <Play size={15} /> Free Voice Preview
+                    </button>
+                    <button type="button" className="btn btn-accent" disabled={writingNew} onClick={() => createNewVideo({ title: newDlg.title, format: newDlg.format, language: newDlg.language, withVoice: true })}>
+                      <Mic size={16} /> Create &amp; Play AI Voice
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-accent" disabled={writingNew} onClick={() => createNewVideo({ title: newDlg.title, format: newDlg.format, language: newDlg.language, withVoice: false })}>
+                    <Play size={15} /> Create &amp; Play (Free Voice)
                   </button>
                 )}
               </footer>
@@ -2651,17 +2816,12 @@ export function Editor() {
 
               {!review ? (
                 <div className="dlg-body">
-                  <div>
-                    <span className="lbl">Voice language</span>
-                    <div className="lang-pick" role="radiogroup" aria-label="Voice language">
-                      {LANGUAGES.map((l) => (
-                        <button key={l.id} type="button" role="radio" aria-checked={project.language === l.id} disabled={writing} onClick={() => set("language", l.id)}>
-                          <b>{l.name}</b>
-                          <small>{LANGUAGE_VOICE[l.id]}</small>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <LanguageScriptPicker
+                    label="Voice & Subtitle Language"
+                    value={project.language}
+                    disabled={writing}
+                    onChange={(v) => switchLanguage(v, false)}
+                  />
                   <div>
                     <label className="lbl" htmlFor="ai-topic">What is the video about?</label>
                     <textarea id="ai-topic" ref={aiTopicRef} className="field" rows={2} value={ai.topic} disabled={writing} onChange={(e) => setAi({ ...ai, topic: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && ai.via === "gemini") { e.preventDefault(); void aiScript(); } }} placeholder="A creator sharing 3 productivity tips straight to the camera" />
@@ -2781,8 +2941,14 @@ export function Editor() {
                   <>
                     <button type="button" className="btn btn-ghost" onClick={() => { setAi({ ...ai, stage: "write" }); setDraftEdit(false); setAiError(""); }}><ArrowLeft size={15} /> Back</button>
                     <span className="dlg-spacer" />
-                    <button type="button" className="btn" disabled={!draftLines.length} onClick={() => confirmDraft(false)}>Use script</button>
-                    <button type="button" className="btn btn-accent" disabled={!draftLines.length || busy} onClick={() => confirmDraft(true)}><Mic size={16} /> Make it with voice</button>
+                    <button type="button" className="btn" disabled={!draftLines.length} onClick={() => confirmDraft(false)}>
+                      {keys.length > 0 ? "Free voice preview" : "Use & play Free Voice"}
+                    </button>
+                    {keys.length > 0 && (
+                      <button type="button" className="btn btn-accent" disabled={!draftLines.length || busy} onClick={() => confirmDraft(true)}>
+                        <Mic size={16} /> Apply &amp; Play AI Voice
+                      </button>
+                    )}
                   </>
                 ) : ai.via === "gemini" ? (
                   <>

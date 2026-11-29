@@ -59,31 +59,22 @@ export function ThemeToggle() {
     };
   }, []);
 
-  const pick = (next: AppTheme) => {
+  const isDark = theme === "dark";
+  const toggle = () => {
+    const next: AppTheme = isDark ? "light" : "dark";
     setTheme(next);
     applyTheme(next, true);
   };
 
   return (
-    <div className="theme-switch" role="group" aria-label="Color theme">
-      <button
-        type="button"
-        aria-pressed={theme === "light"}
-        onClick={() => pick("light")}
-        title="Light theme (White paper)"
-      >
-        <Sun size={14} />
-        <span className="hidden md:inline">Light</span>
-      </button>
-      <button
-        type="button"
-        aria-pressed={theme === "dark"}
-        onClick={() => pick("dark")}
-        title="Night theme (Pure black)"
-      >
-        <Moon size={14} />
-        <span className="hidden md:inline">Night</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      className="theme-icon-btn"
+      onClick={toggle}
+      aria-label={isDark ? "Switch to light theme" : "Switch to night theme"}
+      title={isDark ? "Switch to Light theme" : "Switch to Night theme (Pure black)"}
+    >
+      {isDark ? <Sun size={16} /> : <Moon size={16} />}
+    </button>
   );
 }
