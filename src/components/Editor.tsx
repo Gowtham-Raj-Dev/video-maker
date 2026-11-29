@@ -15,6 +15,7 @@ import { speakFreeLine, speakerGender, usePlayer } from "@/components/usePlayer"
 import { buildTimeline } from "@/engine/audio";
 import { BACKGROUNDS } from "@/engine/backgrounds";
 import { CHARACTERS, STYLES, VOICES, aboutCharacter, characterById } from "@/engine/characters";
+import { fetchDemoVoices } from "@/engine/demos";
 import { canEncodeMp4, exportMp4, exportRecording, toSrt, type Quality } from "@/engine/export";
 import { checkKey, fixScriptLanguage, keyReport, onPoolChange, scriptPrompt, speak, splitKeys, withPool, writeMeta, writeScript, type ScriptAsk, type VideoMeta } from "@/engine/gemini";
 import { decodeMono, loadVideo } from "@/engine/media";
@@ -470,6 +471,29 @@ export function Editor() {
   const dialogueLines = useMemo(() => parsed.lines.filter((l) => !l.clipId), [parsed.lines]);
   const sig = useMemo(() => JSON.stringify([dialogueLines.map((l) => [l.speaker, l.text]), project.cast.map((c) => [c.name, c.voice])]), [dialogueLines, project.cast]);
   const voices = voiced?.sig === sig ? voiced.voices : null;
+
+  // Automatically load cached AI voices OR pre-generated /demos/<lang>.wav whenever a sample script is active without recorded voices yet.
+  useEffect(() => {
+    if (!loaded || voices || !dialogueLines.length) return;
+    let live = true;
+    void (async () => {
+      const cached = await cachedVoices(dialogueLines, project.cast);
+      if (live && cached) {
+        setVoiced({ sig, voices: cached });
+        return;
+      }
+      const norm = (s: string) => s.replace(/\r\n/g, "\n").trim();
+      if (norm(project.script) === norm(SAMPLES[project.language].script)) {
+        const demo = await fetchDemoVoices(project.language);
+        if (live && demo && demo.length === dialogueLines.length) {
+          setVoiced({ sig, voices: demo });
+        }
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [loaded, voices, sig, dialogueLines, project.cast, project.script, project.language]);
   const timeline = useMemo(
     () => buildTimeline(parsed.lines, project, voices, assets.music, assets.videoAudio, assets.clipAudio ?? null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -484,11 +508,13 @@ export function Editor() {
     const timer = window.setTimeout(() => {
       const thumb = captureThumbnail(player.canvasRef.current);
       const existing = projectsList.find((p) => p.id === activeId);
+      const changed = !existing || JSON.stringify(existing.project) !== projectSig;
+      if (!changed && existing?.thumbnail) return;
       const nextList = upsertProjectRecord({
         id: activeId,
         title: project.title || "Untitled video",
         createdAt: existing?.createdAt ?? Date.now(),
-        updatedAt: Date.now(),
+        updatedAt: changed ? Date.now() : (existing?.updatedAt ?? Date.now()),
         duration: timeline.duration,
         thumbnail: thumb ?? existing?.thumbnail,
         lastExport: existing?.lastExport,
@@ -636,21 +662,6 @@ export function Editor() {
       abortRef.current = null;
     }
   }
-
-  useEffect(() => {
-    if (!loaded || voices || busy || !dialogueLines.length) return;
-    let live = true;
-    const timer = window.setTimeout(() => {
-      void cachedVoices(dialogueLines, project.cast).then((found) => {
-        if (live && found) setVoiced({ sig, voices: found });
-      });
-    }, 250);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, loaded, busy]);
 
   const autoPlayRef = useRef(false);
   useEffect(() => {
@@ -931,6 +942,7 @@ export function Editor() {
    */
   const switchLanguage = (nextLang: LanguageId, autoPreviewVoice = true) => {
     if (nextLang === project.language) return;
+    if (autoPreviewVoice) player.prime();
     player.stop();
     setVoiced(null);
     if (isStarterScript(project.script)) {
@@ -945,29 +957,50 @@ export function Editor() {
         cast: nextCast,
       }));
       if (autoPreviewVoice) {
-        void cachedVoices(nextLines, nextCast).then((found) => {
-          const sigNext = JSON.stringify([nextLines.map((l) => [l.speaker, l.text]), nextCast.map((c) => [c.name, c.voice])]);
-          if (found) {
-            setVoiced({ sig: sigNext, voices: found });
+        const sigNext = JSON.stringify([nextLines.map((l) => [l.speaker, l.text]), nextCast.map((c) => [c.name, c.voice])]);
+        void (async () => {
+          const cached = await cachedVoices(nextLines, nextCast);
+          if (cached) {
             autoPlayRef.current = true;
-          } else {
-            window.setTimeout(() => player.playFrom(0), 120);
+            setVoiced({ sig: sigNext, voices: cached });
+            return;
           }
-        });
+          const demo = await fetchDemoVoices(nextLang);
+          if (demo && demo.length === nextLines.length) {
+            autoPlayRef.current = true;
+            setVoiced({ sig: sigNext, voices: demo });
+            return;
+          }
+          window.setTimeout(() => player.playFrom(0), 120);
+        })();
       }
     } else {
       set("language", nextLang);
     }
   };
 
-  /** Preview the sample line for any language inside the New Video wizard before creating it. */
+  /** Preview the sample voice for any language inside the New Video wizard before creating it (real Gemini demo when available). */
   const previewLanguageVoice = (lang: LanguageId) => {
     const tpl = templatesForLanguage(lang).find((t) => t.id === newDlg.templateId) ?? SAMPLES[lang];
     const lines = parseScript(tpl.script).lines.filter((l) => !l.clipId);
     const line = lines[0];
     if (!line) return;
     const cast = syncCast(lines, []);
-    speakFreeLine(line.text, line.caption, lang, speakerGender(line.speaker, cast), 0);
+    const ctx = (sampleRef.current ??= new AudioContext());
+    void ctx.resume();
+    void fetchDemoVoices(lang).then((parts) => {
+      const sample = parts?.[0];
+      if (sample) {
+        const buffer = ctx.createBuffer(1, sample.samples.length, sample.rate);
+        buffer.getChannelData(0).set(sample.samples);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        src.start();
+        return;
+      }
+      speakFreeLine(line.text, line.caption, lang, speakerGender(line.speaker, cast), 0);
+    });
   };
 
   const duplicateSavedProject = (item: SavedVideoProject) => {
@@ -1698,8 +1731,13 @@ export function Editor() {
                     const isActive = item.id === activeId;
                     const firstChar = item.project.cast?.[0]?.characterId;
                     return (
-                      <div key={item.id} className="cv-proj-card" data-active={isActive}>
-                        <button type="button" className="cv-proj-thumb" onClick={() => void switchProject(item.id)} title="Open this video in editor">
+                      <div
+                        key={item.id}
+                        className="cv-proj-card"
+                        data-active={isActive}
+                        onClick={() => void switchProject(item.id)}
+                      >
+                        <button type="button" className="cv-proj-thumb" title="Open this video in editor">
                           {item.thumbnail ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={item.thumbnail} alt={item.title} />
@@ -1711,26 +1749,26 @@ export function Editor() {
                           <span className="cv-proj-fmt">{item.project.format}</span>
                         </button>
                         <div className="cv-proj-info">
-                          <button type="button" className="cv-proj-name" onClick={() => void switchProject(item.id)}>
+                          <span className="cv-proj-name">
                             {item.title || "Untitled video"}
-                          </button>
+                          </span>
                           <small>
                             {clock(item.duration || 0)} · {timeAgo(item.updatedAt)}
                             {item.lastExport && <span className="cv-exp-tag"> · {item.lastExport.ext.toUpperCase()}</span>}
                           </small>
                           <div className="cv-proj-actions">
-                            <button type="button" className="btn btn-sm" onClick={() => void switchProject(item.id)}>
+                            <button type="button" className="btn btn-sm">
                               {isActive ? "Editing" : "Open"}
                             </button>
                             {item.lastExport && (
-                              <button type="button" className="btn btn-sm" onClick={() => void downloadSavedExport(item)} title="Download rendered MP4">
+                              <button type="button" className="btn btn-sm" onClick={(e) => { e.stopPropagation(); void downloadSavedExport(item); }} title="Download rendered MP4">
                                 <Download size={13} />
                               </button>
                             )}
-                            <button type="button" className="btn btn-sm btn-icon" onClick={() => duplicateSavedProject(item)} title="Duplicate video">
+                            <button type="button" className="btn btn-sm btn-icon" onClick={(e) => { e.stopPropagation(); duplicateSavedProject(item); }} title="Duplicate video">
                               <CopyPlus size={13} />
                             </button>
-                            <button type="button" className="btn btn-sm btn-icon li-del" onClick={() => deleteSavedProject(item.id)} title="Delete video">
+                            <button type="button" className="btn btn-sm btn-icon li-del" onClick={(e) => { e.stopPropagation(); deleteSavedProject(item.id); }} title="Delete video">
                               <Trash2 size={13} />
                             </button>
                           </div>
@@ -1846,7 +1884,7 @@ export function Editor() {
                         const clip = l.clipId ? project.clips?.[l.clipId] : undefined;
                         const member = !l.clipId ? project.cast.find((c) => c.name === l.speaker) : undefined;
                         return (
-                          <div key={`${idx}:${l.row}`} className="cv-vis-card" data-sel={selected === idx}>
+                          <div key={`${project.language}:${idx}:${l.row}:${l.text}:${l.caption}`} className="cv-vis-card" data-sel={selected === idx}>
                             <div className="cv-vis-head">
                               {clip ? (
                                 <span className="cv-vis-badge"><Film size={12} /> {clip.name}</span>
@@ -1910,7 +1948,21 @@ export function Editor() {
 
                   <div className="script-foot">
                     <span>{dialogueLines.length} lines · {timeline.spans.length - dialogueLines.length} media clips · {Math.round(timeline.duration)}s</span>
-                    <button type="button" className="link-btn" onClick={() => { setScript(SAMPLES[project.language].script); set("title", SAMPLES[project.language].title); }}>Load sample</button>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => {
+                        player.prime();
+                        player.stop();
+                        setVoiced(null);
+                        const s = SAMPLES[project.language];
+                        setScript(s.script);
+                        set("title", s.title);
+                        autoPlayRef.current = true;
+                      }}
+                    >
+                      Load sample
+                    </button>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -2030,7 +2082,7 @@ export function Editor() {
               // Dialogue Line Inspector
               const spokenProblem = languageProblems([line], project.language)[0];
               return (
-                <div className="grid gap-4" key={`${i}:${line.row}`}>
+                <div className="grid gap-4" key={`${project.language}:${i}:${line.row}:${line.text}:${line.caption}`}>
                   <div className="li-time">
                     <span>{clock(span.start)} – {clock(span.end)}</span>
                     <span>{(span.end - span.start).toFixed(1)} s{voices ? "" : " (estimated)"}</span>

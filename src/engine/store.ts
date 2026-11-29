@@ -136,8 +136,8 @@ export function setActiveProjectId(id: string) {
 export function upsertProjectRecord(record: SavedVideoProject): SavedVideoProject[] {
   const list = loadProjectsList();
   const idx = list.findIndex((p) => p.id === record.id);
+  // Update existing projects in-place so clicking or editing never jumps cards around in My Videos.
   const next = idx >= 0 ? list.map((p, i) => (i === idx ? record : p)) : [record, ...list];
-  next.sort((a, b) => b.updatedAt - a.updatedAt);
   writeProjectsStorage(next);
   try {
     localStorage.setItem(LEGACY_PROJECT_KEY, JSON.stringify(record.project));

@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { speakFreeLine, speakerGender } from "@/components/usePlayer";
 import { buildTimeline } from "@/engine/audio";
 import { characterById } from "@/engine/characters";
+import { fetchDemoManifest, fetchDemoVoices } from "@/engine/demos";
 import { drawFrame, frameSize } from "@/engine/renderer";
 import { LANGUAGES, defaultProject, parseScript } from "@/engine/script";
 import { MIX_RATE, type LanguageId } from "@/engine/types";
@@ -22,56 +23,6 @@ const SHOWN: Array<{ id: LanguageId; label: string }> = [
 ];
 const COLORS = ["#FF8A5B", "#5BB8A6", "#F2C14E", "#8FA8F0"];
 const clock = (s: number) => `0:${String(Math.floor(s)).padStart(2, "0")}`;
-
-interface DemoManifest {
-  languages?: LanguageId[];
-}
-
-interface DemoSliceMeta {
-  rate: number;
-  slices: Array<{ offset: number; length: number }>;
-}
-
-function wavBytesToInt16(buf: ArrayBuffer): Int16Array {
-  const bytes = new Uint8Array(buf);
-  const view = new DataView(buf);
-  const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
-  let from = 44;
-  let end = bytes.length;
-  if (bytes.length > 44 && tag(0) === "RIFF") {
-    for (let at = 12; at + 8 <= bytes.length; ) {
-      const size = view.getUint32(at + 4, true);
-      if (tag(at) === "data") {
-        from = at + 8;
-        end = Math.min(bytes.length, from + size);
-        break;
-      }
-      at += 8 + size + (size & 1);
-    }
-  }
-  const out = new Int16Array(Math.floor((end - from) / 2));
-  for (let i = 0; i < out.length; i++) out[i] = view.getInt16(from + i * 2, true);
-  return out;
-}
-
-async function fetchDemoVoices(lang: LanguageId): Promise<LineVoice[] | null> {
-  try {
-    const [metaRes, wavRes] = await Promise.all([
-      fetch(`/demos/${lang}.json`),
-      fetch(`/demos/${lang}.wav`),
-    ]);
-    if (!metaRes.ok || !wavRes.ok) return null;
-    const meta = (await metaRes.json()) as DemoSliceMeta;
-    const pcm = wavBytesToInt16(await wavRes.arrayBuffer());
-    return meta.slices.map((s) => {
-      const slice = new Float32Array(s.length);
-      for (let i = 0; i < s.length; i++) slice[i] = (pcm[s.offset + i] ?? 0) / 32768;
-      return { samples: slice, rate: meta.rate || 24000 };
-    });
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Interactive preview on the home page: script + voice toggle on the left, animated cartoon stage in the center,
@@ -97,23 +48,17 @@ export function HeroProduct() {
   useEffect(() => {
     let live = true;
     void (async () => {
-      try {
-        const res = await fetch("/demos/manifest.json");
-        const data = res.ok ? ((await res.json()) as DemoManifest) : null;
-        const langs = Array.isArray(data?.languages) ? data.languages : [];
-        const entries = await Promise.all(
-          langs.map(async (lang) => [lang, await fetchDemoVoices(lang)] as const),
-        );
-        if (!live) return;
-        const loaded: Partial<Record<LanguageId, LineVoice[]>> = {};
-        for (const [lang, v] of entries) {
-          if (v) loaded[lang] = v;
-        }
-        if (Object.keys(loaded).length) {
-          setVoicesByLang((prev) => ({ ...loaded, ...prev }));
-        }
-      } catch {
-        // Ignore network errors
+      const langs = await fetchDemoManifest();
+      const entries = await Promise.all(
+        langs.map(async (lang) => [lang, await fetchDemoVoices(lang)] as const),
+      );
+      if (!live) return;
+      const loaded: Partial<Record<LanguageId, LineVoice[]>> = {};
+      for (const [lang, v] of entries) {
+        if (v) loaded[lang] = v;
+      }
+      if (Object.keys(loaded).length) {
+        setVoicesByLang((prev) => ({ ...loaded, ...prev }));
       }
     })();
     return () => {

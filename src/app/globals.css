@@ -3763,7 +3763,12 @@ html.vm-embed {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface-2);
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.cv-proj-card:hover {
+  border-color: var(--line-2);
+  background: var(--surface);
 }
 .cv-proj-card[data-active="true"] {
   border-color: var(--accent);
