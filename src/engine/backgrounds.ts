@@ -312,6 +312,36 @@ export const BACKGROUNDS: Background[] = [
       }
     },
   })),
+  ...(
+    [
+      ["studio", "Studio Cream", "#FAF6EE", "#E6DEC8"],
+      ["midnight", "Midnight Glow", "#0F172A", "#1E293B"],
+      ["sunset", "Sunset", "#FF9A8B", "#FF6A88"],
+      ["ocean", "Ocean", "#0284C7", "#0369A1"],
+    ] as const
+  ).map(([id, name, top, bottom]): Background => ({
+    id, name, alias: [id], swatch: [top, bottom],
+    draw(ctx, s) {
+      const g = ctx.createLinearGradient(0, -PAD, 0, s.H + PAD);
+      g.addColorStop(0, top);
+      g.addColorStop(1, bottom);
+      ctx.fillStyle = g;
+      ctx.fillRect(-PAD, -PAD, s.W + PAD * 2, s.H + PAD * 2);
+      const cx = s.W * (0.5 + 0.15 * Math.sin(s.t * 0.3));
+      const cy = s.H * 0.36;
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, s.W * 0.7);
+      glow.addColorStop(0, "rgba(255,255,255,0.16)");
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(-PAD, -PAD, s.W + PAD * 2, s.H + PAD * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-PAD, s.floor);
+      ctx.lineTo(s.W + PAD, s.floor);
+      ctx.stroke();
+    },
+  })),
 ];
 
 /** The background a script names, by id, name or another word for it. */

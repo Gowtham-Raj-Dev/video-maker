@@ -1,7 +1,7 @@
 import { backgroundById } from "./backgrounds";
 import { characterById, drawCharacter } from "./characters";
 import { FONT, INK, blob, clamp01, easeOutBack, label, type Ctx } from "./draw";
-import { ENVELOPE_RATE, type Arm, type Assets, type CastMember, type Format, type Line, type Mood, type Project, type Span, type Timeline } from "./types";
+import { ENVELOPE_RATE, type Arm, type Assets, type CastMember, type Format, type Line, type MediaClip, type Mood, type Project, type Span, type Timeline } from "./types";
 
 interface Layout {
   W: number;
@@ -60,6 +60,29 @@ interface Seat {
 
 const stagingCache = new WeakMap<Timeline, Seat[][]>();
 
+/** Returns the active span index at time `t`. */
+export function activeSpanIndex(spans: Span[], t: number): number {
+  let cur = 0;
+  for (let i = 0; i < spans.length; i++) {
+    const lead = spans[i].clip ? 0 : 0.2;
+    if (t >= spans[i].start - lead) cur = i;
+  }
+  return cur;
+}
+
+/** Returns the active uploaded video clip (and its local playback time) at time `t`, if any. */
+export function activeClipVideoAt(timeline: Timeline, t: number, assets: Assets | null): { clip: MediaClip; video: HTMLVideoElement; localTime: number } | null {
+  if (!timeline.spans.length || !assets?.clipVideos) return null;
+  const span = timeline.spans[activeSpanIndex(timeline.spans, t)];
+  if (!span?.clip || span.clip.kind !== "video") return null;
+  const video = assets.clipVideos[span.clip.id];
+  if (!video) return null;
+  const trimStart = Math.max(0, span.clip.trimStart ?? 0);
+  const dur = Math.max(0.1, Number.isFinite(video.duration) ? video.duration - trimStart : span.end - span.start);
+  const localTime = trimStart + (Math.max(0, t - span.start) % dur);
+  return { clip: span.clip, video, localTime };
+}
+
 /**
  * Who is on screen for each line. Up to three people all stay on; with more,
  * it is a two-shot: whoever speaks and whoever they are talking to.
@@ -67,8 +90,9 @@ const stagingCache = new WeakMap<Timeline, Seat[][]>();
 function stagingOf(timeline: Timeline, spread: number): Seat[][] {
   const hit = stagingCache.get(timeline);
   if (hit) return hit;
-  const speakers = timeline.spans.map((s) => s.line.speaker);
-  const names = [...new Set(speakers)];
+  const dialogueSpeakers = timeline.spans.filter((s) => !s.clip).map((s) => s.line.speaker);
+  const speakers = timeline.spans.map((s) => (s.clip ? "" : s.line.speaker));
+  const names = [...new Set(dialogueSpeakers)];
   let staging: Seat[][];
   if (names.length <= 3) {
     const xs = names.length === 1 ? [0.5] : names.length === 2 ? [0.5 - spread, 0.5 + spread] : [0.5 - spread - 0.08, 0.5, 0.5 + spread + 0.08];
@@ -78,6 +102,7 @@ function stagingOf(timeline: Timeline, spread: number): Seat[][] {
     let left: string | null = null;
     let right: string | null = null;
     staging = speakers.map((speaker, i) => {
+      if (!speaker) return [];
       if (speaker !== left && speaker !== right) {
         if (!left) left = speaker;
         else if (!right) right = speaker;
@@ -86,7 +111,7 @@ function stagingOf(timeline: Timeline, spread: number): Seat[][] {
       }
       // An empty side takes whoever speaks next, so nobody talks to thin air.
       if (!left || !right) {
-        const next = speakers.slice(i + 1).find((s) => s !== speaker) ?? null;
+        const next = speakers.slice(i + 1).find((s) => s && s !== speaker) ?? null;
         if (!left) left = next;
         else right = next;
       }
@@ -111,32 +136,71 @@ export function drawFrame(ctx: Ctx, project: Project, timeline: Timeline, t: num
   const L = LAYOUTS[project.format];
   const { W, H, floor } = L;
   const spans = timeline.spans;
+  const u = L.cs / 0.72;
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
   if (!spans.length) {
-    drawBackground(ctx, project, project.background, { W, H, floor, u: L.cs / 0.72, t }, assets);
-    ctx.restore();
-    return;
-  }
-  if (project.mode === "captions") {
-    drawCaptionsFrame(ctx, L, project, timeline, t, assets);
+    drawBackground(ctx, project, project.background, { W, H, floor, u, t }, assets);
     ctx.restore();
     return;
   }
 
-  // The line on screen: it comes on a moment before it is spoken.
-  let cur = 0;
-  for (let i = 0; i < spans.length; i++) if (t >= spans[i].start - 0.2) cur = i;
+  const cur = activeSpanIndex(spans, t);
   const span = spans[cur];
-  const lastIndex = spans.length - 1;
-  const punch = project.punch && spans.length > 1;
+  const txProgress = span.line.transition && span.line.transition !== "cut" ? clamp01((t - span.start) / 0.35) : 1;
+
+  // Transition transform wrapper for fade / slide / zoom entering a clip or line.
+  ctx.save();
+  if (txProgress < 1) {
+    const tx = span.line.transition;
+    if (tx === "fade") {
+      ctx.fillStyle = "#111116";
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = txProgress;
+    } else if (tx === "slide") {
+      const ease = 1 - Math.pow(1 - txProgress, 3);
+      ctx.translate((1 - ease) * W * 0.25, 0);
+      ctx.globalAlpha = 0.2 + 0.8 * ease;
+    } else if (tx === "zoom") {
+      const ease = 1 - Math.pow(1 - txProgress, 3);
+      const z = 0.88 + 0.12 * ease;
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(z, z);
+      ctx.translate(-W / 2, -H / 2);
+      ctx.globalAlpha = 0.2 + 0.8 * ease;
+    }
+  }
+
+  if (span.clip) {
+    drawMediaClipFrame(ctx, L, project, timeline, span, cur, t, assets);
+  } else if (project.mode === "captions") {
+    drawCaptionsFrame(ctx, L, project, timeline, t, assets);
+  } else {
+    drawCharactersFrame(ctx, L, project, timeline, span, cur, t, assets);
+  }
+
+  ctx.restore();
+
+  // Optional colour look filter & corner badge over the whole frame.
+  applyFilter(ctx, W, H, project.filter);
+  if (project.badge?.trim()) drawCornerBadge(ctx, L, project.badge.trim(), project.highlight ?? "#FFD166");
+  ctx.restore();
+}
+
+function drawCharactersFrame(ctx: Ctx, L: Layout, project: Project, timeline: Timeline, span: Span, cur: number, t: number, assets: Assets | null) {
+  const { W, H, floor } = L;
+  const spans = timeline.spans;
+  const dialogueSpans = spans.filter((s) => !s.clip);
+  const lastDialogue = dialogueSpans[dialogueSpans.length - 1] ?? spans[spans.length - 1];
+  const punch = project.punch && dialogueSpans.length > 1;
   const speaking = t >= span.start && t <= span.end;
-  const afterPunch = punch && t > spans[lastIndex].end + 0.25;
+  const afterPunch = punch && span === lastDialogue && t > lastDialogue.end + 0.25;
   const staging = stagingOf(timeline, L.spread);
   const seats = staging[cur];
-  const crowd = seats.length >= 3 ? 0.86 : 1;
+  const isSolo = seats.length === 1;
+  const crowd = seats.length >= 3 ? 0.86 : isSolo ? 1.12 : 1;
   const cs = L.cs * crowd * (project.charScale ?? 1);
   const u = L.cs / 0.72;
 
@@ -145,18 +209,19 @@ export function drawFrame(ctx: Ctx, project: Project, timeline: Timeline, t: num
   if (!OWN_BACKGROUNDS.has(bg)) for (let i = 0; i <= cur; i++) bg = spans[i].line.bg ?? bg;
 
   // The camera: a slow breath, and a push in on the punch line.
-  const kick = punch && t >= spans[lastIndex].start ? Math.exp(-(t - spans[lastIndex].start) * 2.2) : 0;
+  const kick = punch && span === lastDialogue && t >= lastDialogue.start ? Math.exp(-(t - lastDialogue.start) * 2.2) : 0;
   const camera = project.camera ?? "calm";
   let zoom = camera === "still" ? 1 : 1 + 0.012 * Math.sin(t * 0.7) + 0.07 * kick;
   let focusX = W / 2;
   if (camera === "dynamic" && seats.length > 1) {
-    // Leans towards whoever is speaking, gliding over as the turn changes.
     const xOf = (i: number) => (staging[i].find((s) => s.name === spans[i].line.speaker)?.x ?? 0.5) * W;
     const k = clamp01((t - (span.start - 0.2)) / 0.45);
     const glide = k * k * (3 - 2 * k);
-    const from = cur > 0 ? xOf(cur - 1) : W / 2;
+    const from = cur > 0 && !spans[cur - 1].clip ? xOf(cur - 1) : W / 2;
     focusX = W / 2 + (from + (xOf(cur) - from) * glide - W / 2) * 0.55;
     zoom += 0.14;
+  } else if (camera === "dynamic" && isSolo) {
+    zoom += 0.05 + 0.02 * Math.sin(t * 0.9);
   }
   ctx.save();
   ctx.translate(W / 2, floor - 320 * u);
@@ -165,33 +230,34 @@ export function drawFrame(ctx: Ctx, project: Project, timeline: Timeline, t: num
   drawBackground(ctx, project, bg, { W, H, floor, u, t }, assets);
 
   const speakerSeat = seats.find((s) => s.name === span.line.speaker);
-  const speakerMood = moodOf(span.line, punch && cur === lastIndex);
+  const speakerMood = moodOf(span.line, punch && span === lastDialogue);
   const cast = new Map(project.cast.map((c) => [c.name, c]));
   let listener = 0;
   for (const seat of seats) {
     const member: CastMember | undefined = cast.get(seat.name);
     const look = characterById(member?.characterId ?? "meena").look;
     const isSpeaker = seat === speakerSeat;
-    // Everyone looks at whoever is speaking; the speaker looks at whoever spoke before.
+    // Single character faces & looks straight at the camera; multi-character faces whoever they speak to.
+    const lookAtCamera = (isSolo && project.singleCamera !== false) || (isSpeaker && span.line.lookCamera === true);
     let target = speakerSeat?.x ?? 0.5;
-    if (isSpeaker) {
-      const before = [...spans.slice(0, cur)].reverse().find((s) => s.line.speaker !== seat.name && seats.some((x) => x.name === s.line.speaker));
+    if (isSpeaker && !lookAtCamera) {
+      const before = [...spans.slice(0, cur)].reverse().find((s) => !s.clip && s.line.speaker !== seat.name && seats.some((x) => x.name === s.line.speaker));
       const other = seats.find((s) => s.name === before?.line.speaker) ?? seats.find((s) => s !== seat);
       target = other?.x ?? 1;
     }
-    const face = target >= seat.x ? 1 : -1;
+    const face = lookAtCamera ? 1 : target >= seat.x ? 1 : -1;
     const into = t - span.start;
     let mood: Mood = "normal";
     let arm: Arm = "down";
     let jump = 0;
     if (isSpeaker) {
       mood = speakerMood;
-      arm = speaking || into < 0 ? armOf(mood, span.line, cur, into) : "down";
+      arm = span.line.arm ?? (speaking || into < 0 ? armOf(mood, span.line, cur, into) : lookAtCamera ? "hold" : "down");
       if ((mood === "happy" || mood === "shocked") && into > 0 && into < 0.45) jump = Math.abs(Math.sin(into * 7)) * 18;
     } else {
       if (afterPunch) {
         mood = "deadpan";
-        arm = listener === 0 && t > spans[lastIndex].end + 0.6 ? "facepalm" : "down";
+        arm = listener === 0 && t > lastDialogue.end + 0.6 ? "facepalm" : "down";
       } else if (speakerMood === "angry") mood = "sad";
       else if (speakerMood === "happy" && speaking) mood = "happy";
       listener++;
@@ -206,6 +272,7 @@ export function drawFrame(ctx: Ctx, project: Project, timeline: Timeline, t: num
       shape: isSpeaker && speaking ? sample(span.shape, into) : 0.5,
       mood,
       face,
+      front: lookAtCamera,
       arm,
       jump,
       scale: cs * enter,
@@ -216,7 +283,7 @@ export function drawFrame(ctx: Ctx, project: Project, timeline: Timeline, t: num
 
   // Laughs floating up once the punch has landed.
   if (afterPunch) {
-    const since = t - spans[lastIndex].end - 0.25;
+    const since = t - lastDialogue.end - 0.25;
     for (let k = 0; k < 5; k++) {
       const born = k * 0.14;
       if (since < born) continue;
@@ -235,7 +302,119 @@ export function drawFrame(ctx: Ctx, project: Project, timeline: Timeline, t: num
   }
 
   drawOverlays(ctx, L, project, timeline, cur, t, {});
+}
+
+/** Draws an appended video clip or title/image card clip added on the timeline. */
+function drawMediaClipFrame(ctx: Ctx, L: Layout, project: Project, timeline: Timeline, span: Span, cur: number, t: number, assets: Assets | null) {
+  const clip = span.clip!;
+  const { W, H } = L;
+  const u = L.cs / 0.72;
+  ctx.fillStyle = clip.bgColor || "#14131a";
+  ctx.fillRect(0, 0, W, H);
+
+  if (clip.kind === "video") {
+    const video = assets?.clipVideos?.[clip.id];
+    if (video && video.readyState >= 2 && video.videoWidth) {
+      const iw = video.videoWidth;
+      const ih = video.videoHeight;
+      const fit = clip.fit ?? "cover";
+      const k = fit === "contain" ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih);
+      ctx.drawImage(video, W / 2 - (iw * k) / 2, H / 2 - (ih * k) / 2, iw * k, ih * k);
+    } else {
+      label(ctx, clip.name || "Video clip", W / 2, H / 2, 42 * u, "#ffffff");
+    }
+  } else {
+    // Card / Image slide
+    const imgAsset = assets?.clipImages?.[clip.id];
+    if (imgAsset) {
+      const [iw, ih] = imgAsset.size;
+      const fit = clip.fit ?? "cover";
+      const k = fit === "contain" ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih);
+      ctx.drawImage(imgAsset.img, W / 2 - (iw * k) / 2, H / 2 - (ih * k) / 2, iw * k, ih * k);
+      ctx.fillStyle = "rgba(10,10,16,0.34)";
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      // Subtle animated radial glow on solid card
+      const x = W * (0.5 + 0.18 * Math.sin(t * 0.4));
+      const y = H * (0.45 + 0.14 * Math.cos(t * 0.35));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * 0.65);
+      g.addColorStop(0, "rgba(255,255,255,0.14)");
+      g.addColorStop(1, "rgba(0,0,0,0.22)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    const age = clamp01((t - span.start) / 0.35);
+    const pop = 0.85 + 0.15 * easeOutBack(age);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(pop, pop);
+    ctx.globalAlpha = clamp01((t - span.start) / 0.18);
+    if (clip.title?.trim()) {
+      label(ctx, clip.title.trim(), 0, clip.subtitle?.trim() ? -44 * u : 0, 68 * u, "#FFFFFF", 8 * u, 800);
+    }
+    if (clip.subtitle?.trim()) {
+      label(ctx, clip.subtitle.trim(), 0, 52 * u, 38 * u, project.highlight ?? "#FFD166", 6 * u, 700);
+    }
+    ctx.restore();
+  }
+
+  // Optional caption overlay on the clip + progress bar + channel handle.
+  if (clip.caption?.trim() && project.subtitleStyle !== "off") {
+    const fakeSpan: Span = {
+      ...span,
+      line: { ...span.line, caption: clip.caption.trim(), text: clip.caption.trim() },
+    };
+    drawSubtitle(ctx, L, project, [fakeSpan], 0, t, { light: false });
+  }
+  if (project.progressBar) {
+    ctx.fillStyle = "rgba(30,27,46,0.35)";
+    ctx.fillRect(0, H - 12 * u, W, 12 * u);
+    ctx.fillStyle = project.highlight ?? "#FFD166";
+    ctx.fillRect(0, H - 12 * u, W * clamp01(t / timeline.duration), 12 * u);
+  }
+  if (project.handle.trim()) {
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    label(ctx, project.handle.trim(), W / 2, H - 34 * u - (project.format === "9:16" ? 30 : 0), 30 * u, "#fff", 7 * u, 700);
+    ctx.restore();
+  }
+  void cur;
+}
+
+function applyFilter(ctx: Ctx, W: number, H: number, filter: Project["filter"]) {
+  if (!filter || filter === "none") return;
+  ctx.save();
+  if (filter === "warm") {
+    ctx.fillStyle = "rgba(255, 145, 65, 0.12)";
+    ctx.fillRect(0, 0, W, H);
+  } else if (filter === "cool") {
+    ctx.fillStyle = "rgba(70, 145, 255, 0.13)";
+    ctx.fillRect(0, 0, W, H);
+  } else if (filter === "vivid") {
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.fillStyle = "rgba(255, 220, 180, 0.16)";
+    ctx.fillRect(0, 0, W, H);
+  } else if (filter === "cinema") {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(10,12,20,0.42)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
   ctx.restore();
+}
+
+function drawCornerBadge(ctx: Ctx, L: Layout, text: string, fill: string) {
+  const u = L.cs / 0.72;
+  const size = 28 * u;
+  ctx.font = `800 ${size}px ${FONT}`;
+  const w = ctx.measureText(text).width + size * 1.3;
+  const h = size * 1.65;
+  const x = L.W - w - 34 * u;
+  const y = 34 * u;
+  blob(ctx, INK, () => ctx.roundRect(x + 4, y + 5, w, h, h / 2), 0);
+  blob(ctx, fill, () => ctx.roundRect(x, y, w, h, h / 2), 5);
+  label(ctx, text, x + w / 2, y + h / 2 + size * 0.03, size, INK);
 }
 
 /** Text only: no people — the screen, big subtitles, and who is speaking. */

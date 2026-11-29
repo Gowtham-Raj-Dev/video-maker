@@ -1,6 +1,6 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import { activeVideo, seekVideo, videoTimeAt } from "./media";
-import { drawFrame, frameSize } from "./renderer";
+import { activeClipVideoAt, drawFrame, frameSize } from "./renderer";
 import { MIX_RATE, type Assets, type Project, type Timeline } from "./types";
 
 export interface ExportOptions {
@@ -111,16 +111,20 @@ async function encodeMp4(project: Project, timeline: Timeline, options: ExportOp
   const frames = Math.ceil(timeline.duration * FPS);
   const bgVideo = activeVideo(project, assets);
   bgVideo?.pause();
+  if (assets?.clipVideos) for (const cv of Object.values(assets.clipVideos)) cv.pause();
   for (let i = 0; i < frames; i++) {
     if (signal?.aborted) {
       video.close();
       throw new DOMException("Stopped", "AbortError");
     }
     if (failure) throw failure;
-    // The visitor's video is stepped to this exact frame before drawing.
-    if (bgVideo) await seekVideo(bgVideo, videoTimeAt(project, bgVideo, i / FPS));
+    const t = i / FPS;
+    // The visitor's background video and any active clip video are stepped to this exact frame before drawing.
+    if (bgVideo) await seekVideo(bgVideo, videoTimeAt(project, bgVideo, t));
+    const activeClip = activeClipVideoAt(timeline, t, assets);
+    if (activeClip) await seekVideo(activeClip.video, activeClip.localTime);
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    drawFrame(ctx, project, timeline, i / FPS, assets);
+    drawFrame(ctx, project, timeline, t, assets);
     const frame = new VideoFrame(canvas as CanvasImageSource, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
     video.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
     frame.close();
@@ -202,6 +206,17 @@ export async function exportRecording(project: Project, timeline: Timeline, opti
     const tick = () => {
       const t = audioCtx.currentTime - began;
       if (signal?.aborted) return reject(new DOMException("Stopped", "AbortError"));
+      const activeClip = activeClipVideoAt(timeline, Math.min(t, timeline.duration), assets);
+      if (assets?.clipVideos) {
+        for (const [id, cv] of Object.entries(assets.clipVideos)) {
+          if (activeClip && activeClip.clip.id === id) {
+            if (cv.paused) void cv.play().catch(() => {});
+            if (!cv.seeking && Math.abs(cv.currentTime - activeClip.localTime) > 0.3) cv.currentTime = activeClip.localTime;
+          } else if (!cv.paused) {
+            cv.pause();
+          }
+        }
+      }
       ctx.setTransform(k, 0, 0, k, 0, 0);
       drawFrame(ctx, project, timeline, Math.min(t, timeline.duration), assets);
       onProgress(Math.min(1, t / timeline.duration));
@@ -211,6 +226,7 @@ export async function exportRecording(project: Project, timeline: Timeline, opti
     tick();
   }).finally(() => {
     bgVideo?.pause();
+    if (assets?.clipVideos) for (const cv of Object.values(assets.clipVideos)) cv.pause();
     recorder.stop();
     void audioCtx.close();
   });

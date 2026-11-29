@@ -7,6 +7,35 @@ export type MusicId = "none" | "funny" | "chill" | "smooth" | "suspense" | "cust
 /** "characters": cartoon people act the lines; "captions": no people, just big subtitles on a plain screen (or a scene). */
 export type VideoMode = "characters" | "captions";
 export type CameraStyle = "still" | "calm" | "dynamic";
+export type TransitionType = "cut" | "fade" | "slide" | "zoom";
+export type VideoFilter = "none" | "warm" | "cool" | "vivid" | "cinema";
+
+/** An extra video clip or title/image card placed directly on the timeline. */
+export interface MediaClip {
+  id: string;
+  kind: "video" | "card";
+  name: string;
+  /** Seconds (for card, or full source duration for video). */
+  duration: number;
+  /** Video trim start in seconds. */
+  trimStart?: number;
+  /** Video trim end in seconds. */
+  trimEnd?: number;
+  /** Video clip volume 0–1. */
+  volume?: number;
+  /** How a video or image clip fits the frame. */
+  fit?: "cover" | "contain";
+  /** Optional caption shown over the clip. */
+  caption?: string;
+  /** Card title text. */
+  title?: string;
+  /** Card subtitle text. */
+  subtitle?: string;
+  /** Card background color. */
+  bgColor?: string;
+  /** Whether the card has an uploaded image in IndexedDB. */
+  hasImage?: boolean;
+}
 
 /** Things the visitor brought that don't fit in a saved project: they last until the page is closed. */
 export interface Assets {
@@ -18,12 +47,18 @@ export interface Assets {
   bgVideo?: HTMLVideoElement | null;
   /** That video's sound, mono at MIX_RATE (null when it has none). */
   videoAudio?: Float32Array | null;
+  /** Uploaded video clips placed on the timeline via "+ Add Clip", keyed by clipId. */
+  clipVideos?: Record<string, HTMLVideoElement>;
+  /** Decoded mono audio for uploaded video clips, keyed by clipId. */
+  clipAudio?: Record<string, Float32Array | null>;
+  /** Uploaded images for card/image clips, keyed by clipId. */
+  clipImages?: Record<string, { img: CanvasImageSource; size: [number, number] }>;
 }
 export type LanguageId = "tamil" | "tanglish" | "english" | "telugu" | "hindi" | "hinglish";
 
-/** One spoken line of the script. */
+/** One spoken line or appended clip of the script. */
 export interface Line {
-  /** The name written in the script. */
+  /** The name written in the script (or "Clip" / "Card" for media clips). */
   speaker: string;
   /** What the voice says. */
   text: string;
@@ -36,6 +71,14 @@ export interface Line {
   pause?: number;
   /** Where the line is in the script text (its row), for editing it from the timeline. */
   row?: number;
+  /** When set, this timeline item is an appended video or title card clip (`project.clips[clipId]`). */
+  clipId?: string;
+  /** Transition entering this clip/line (`[transition: fade]` in the script). */
+  transition?: TransitionType;
+  /** Force camera-facing eye contact even with multiple speakers, or override single-character behavior. */
+  lookCamera?: boolean;
+  /** Optional arm pose override (`[arm: point]` in the script). */
+  arm?: Arm;
 }
 
 /** Who plays a name from the script. */
@@ -85,9 +128,17 @@ export interface Project {
   videoVolume?: number;
   /** Seconds skipped at the start of the visitor's video. */
   videoStart?: number;
+  /** Single character automatically faces and talks straight into the camera (default true). */
+  singleCamera?: boolean;
+  /** Colour look / filter applied over the video frame. */
+  filter?: VideoFilter;
+  /** Optional corner sticker/badge text (e.g. "PART 1", "SUBSCRIBE"). */
+  badge?: string;
+  /** Extra video/card clips added onto the timeline, keyed by clipId. */
+  clips?: Record<string, MediaClip>;
 }
 
-/** A line placed in time, with its mouth movement. */
+/** A line or clip placed in time, with its mouth movement. */
 export interface Span {
   line: Line;
   start: number;
@@ -96,6 +147,8 @@ export interface Span {
   envelope: Float32Array;
   /** Mouth width 0–1 (round to wide), on the same clock. */
   shape: Float32Array;
+  /** Resolved clip metadata when `line.clipId` is set. */
+  clip?: MediaClip;
 }
 
 export interface Timeline {

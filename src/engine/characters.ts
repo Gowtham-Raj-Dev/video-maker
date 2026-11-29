@@ -79,6 +79,8 @@ export interface Pose {
   jump?: number;
   scale?: number;
   lean?: number;
+  /** True when facing straight toward the camera (used for solo/presenter shots). */
+  front?: boolean;
 }
 
 const HAIR = "#2A1A14";
@@ -242,6 +244,24 @@ function frontArm(arm: Arm, t: number): [Pt, Pt] {
   }
 }
 
+/** Where an arm's elbow and hand go when facing straight toward the camera. */
+function frontViewArm(arm: Arm, t: number, side: -1 | 1): [Pt, Pt] {
+  const sway = Math.sin(t * 2.4 + side) * 5;
+  if (side === -1) {
+    if (arm === "clasp") return [[-110, -320], [-28, -346]];
+    if (arm === "hold") return [[-108, -305], [-120, -238 + sway]];
+    return [[-98, -295], [-108 - sway, -202]];
+  }
+  switch (arm) {
+    case "hold": return [[122, -315], [156, -408 + sway]];
+    case "point": return [[136, -395], [218, -455 + sway]];
+    case "up": return [[124, -485], [154, -615 + sway]];
+    case "facepalm": return [[132, -430], [22, -545]];
+    case "clasp": return [[110, -320], [28, -346]];
+    default: return [[98, -295], [108 + sway, -202]];
+  }
+}
+
 /** A person standing at `x` with their feet on `y`, in their own style. */
 export function drawCharacter(ctx: Ctx, x: number, y: number, look: Look | ThinLook, pose: Pose) {
   if (isThin(look)) drawThin(ctx, x, y, look, pose);
@@ -249,7 +269,9 @@ export function drawCharacter(ctx: Ctx, x: number, y: number, look: Look | ThinL
 }
 
 function drawMachan(ctx: Ctx, x: number, y: number, look: Look, pose: Pose) {
-  const { t, talk = 0, mood = "normal", face = 1, arm = "down" } = pose;
+  const { t, talk = 0, mood = "normal", arm = "down" } = pose;
+  const front = Boolean(pose.front);
+  const face = front ? 1 : (pose.face ?? 1);
   const bob = talk > 0.05 ? -talk * 7 : Math.sin(t * 2.4 + x) * 3;
   const scale = (pose.scale ?? 1) * BODY * (look.size ?? 1);
 
@@ -267,16 +289,16 @@ function drawMachan(ctx: Ctx, x: number, y: number, look: Look, pose: Pose) {
   ctx.lineCap = "round";
 
   // Legs; a saree hides all but the feet, a skirt shows the legs below it.
-  for (const side of [-1, 1]) {
+  for (const side of [-1, 1] as const) {
     const hip: Pt = [side * 34, -175];
     const foot: Pt = [side * 34, -10];
     if (!look.saree) limb(ctx, [hip, foot], look.skirt ? look.skin : look.pants, look.skirt ? 34 : 50);
-    blob(ctx, INK, () => ellipse(ctx, foot[0] + 16, foot[1] + 2, 38, 20), 0);
+    blob(ctx, INK, () => ellipse(ctx, foot[0] + (front ? side * 12 : 16), foot[1] + 2, front ? 34 : 38, 20), 0);
   }
 
   ctx.translate(0, bob);
-  const shoulderF: Pt = [62, -378];
-  const shoulderB: Pt = [-62, -378];
+  const shoulderF: Pt = [front ? 72 : 62, -378];
+  const shoulderB: Pt = [front ? -72 : -62, -378];
   const sleeve = look.coat ?? look.shirt;
   const drawArm = (s: Pt, [e, h]: [Pt, Pt]) => {
     limb(ctx, [s, e], sleeve, 44);
@@ -284,8 +306,8 @@ function drawMachan(ctx: Ctx, x: number, y: number, look: Look, pose: Pose) {
     blob(ctx, look.skin, () => circle(ctx, h[0], h[1], 24), LINE);
   };
 
-  // The back arm, behind the body.
-  drawArm(shoulderB, arm === "clasp" ? [[-40, -300], [110, -330]] : [[-95, -290], [-100, -205]]);
+  // The back arm (or left arm when facing the camera).
+  drawArm(shoulderB, front ? frontViewArm(arm, t, -1) : arm === "clasp" ? [[-40, -300], [110, -330]] : [[-95, -290], [-100, -205]]);
 
   // Body.
   if (look.saree) {
@@ -379,26 +401,33 @@ function drawMachan(ctx: Ctx, x: number, y: number, look: Look, pose: Pose) {
     ctx.stroke();
   }
 
-  drawHead(ctx, look, mood, talk, pose.shape ?? 0.5, t + x * 0.01);
+  drawHead(ctx, look, mood, talk, pose.shape ?? 0.5, t + x * 0.01, front);
 
-  const front = frontArm(arm, t);
-  drawArm(shoulderF, front);
-  if (arm === "clasp") blob(ctx, look.skin, () => ctx.roundRect(front[1][0] - 10, front[1][1] - 58, 20, 44, 10), LINE);
+  const frontArmPts = front ? frontViewArm(arm, t, 1) : frontArm(arm, t);
+  drawArm(shoulderF, frontArmPts);
+  if (arm === "clasp") blob(ctx, look.skin, () => ctx.roundRect(frontArmPts[1][0] - 10, frontArmPts[1][1] - 58, 20, 44, 10), LINE);
   ctx.restore();
 }
 
-function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number, t: number) {
+function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number, t: number, front = false) {
   const hair = look.hairColor ?? HAIR;
   const hy = -540;
 
+  ctx.save();
+  if (front && talk > 0.06) {
+    ctx.translate(0, hy + 100);
+    ctx.rotate(Math.sin(t * 4.5) * 0.025 * Math.min(1, talk * 1.4));
+    ctx.translate(0, -(hy + 100));
+  }
+
   // Neck, and hair that hangs behind the head.
   blob(ctx, look.skin, () => ctx.rect(-24, -440, 48, 40), LINE);
-  if (look.hair === "bun") blob(ctx, hair, () => circle(ctx, -100, -625, 52), LINE);
-  if (look.hair === "long") blob(ctx, hair, () => ctx.roundRect(-136, hy - 60, 250, 250, [120, 120, 50, 50]), LINE);
+  if (look.hair === "bun") blob(ctx, hair, () => circle(ctx, front ? 0 : -100, front ? hy - 122 : -625, 52), LINE);
+  if (look.hair === "long") blob(ctx, hair, () => ctx.roundRect(front ? -130 : -136, hy - 60, front ? 260 : 250, 250, [120, 120, 50, 50]), LINE);
   if (look.hair === "pony") {
     blob(ctx, hair, () => {
       ctx.moveTo(-90, hy - 90);
-      ctx.quadraticCurveTo(-220, hy - 40 + Math.sin(t * 3) * 6, -170, hy + 150);
+      ctx.quadraticCurveTo(-210, hy - 40 + Math.sin(t * 3) * 6, -162, hy + 140);
       ctx.quadraticCurveTo(-130, hy + 40, -105, hy - 20);
       ctx.closePath();
     }, LINE);
@@ -409,9 +438,21 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
       blob(ctx, hair, () => ellipse(ctx, -118 - k * 6 + sway, hy + 40 + k * 62, 34 - k * 3, 38), LINE);
     }
   }
-  blob(ctx, look.skin, () => circle(ctx, -108, hy + 6, 26), LINE);
+  if (front) {
+    for (const side of [-1, 1]) {
+      blob(ctx, look.skin, () => circle(ctx, side * 114, hy + 6, 25), LINE);
+    }
+  } else {
+    blob(ctx, look.skin, () => circle(ctx, -108, hy + 6, 26), LINE);
+  }
   blob(ctx, look.skin, () => circle(ctx, 0, hy, 118), LINE);
-  if (look.earrings) blob(ctx, "#F4C542", () => circle(ctx, -110, hy + 40, 11), 5);
+  if (look.earrings) {
+    if (front) {
+      for (const side of [-1, 1]) blob(ctx, "#F4C542", () => circle(ctx, side * 116, hy + 40, 11), 5);
+    } else {
+      blob(ctx, "#F4C542", () => circle(ctx, -110, hy + 40, 11), 5);
+    }
+  }
 
   // A beard along the jaw.
   if (look.beard) {
@@ -422,7 +463,7 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
     ctx.fillStyle = hair;
     ctx.beginPath();
     ctx.moveTo(-130, hy + 20);
-    ctx.quadraticCurveTo(10, hy + 125, 130, hy + 10);
+    ctx.quadraticCurveTo(front ? 0 : 10, hy + 125, 130, hy + (front ? 20 : 10));
     ctx.lineTo(130, hy + 130);
     ctx.lineTo(-130, hy + 130);
     ctx.closePath();
@@ -444,7 +485,7 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
     for (const side of [-1, 1]) blob(ctx, hair, () => ellipse(ctx, side * 104, hy - 30, 26, 44), LINE);
     ctx.fillStyle = "rgba(255,255,255,0.28)";
     ctx.beginPath();
-    ellipse(ctx, 30, hy - 82, 30, 14);
+    ellipse(ctx, front ? -28 : 30, hy - 82, 30, 14);
     ctx.fill();
   } else if (look.hair === "curly") {
     for (let k = 0; k < 9; k++) {
@@ -454,9 +495,14 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
   } else {
     blob(ctx, hair, () => {
       ctx.arc(0, hy, 124, Math.PI * 0.98, Math.PI * 2.02);
-      ctx.quadraticCurveTo(90, hy - 70, 30, hy - 60);
-      ctx.quadraticCurveTo(-30, hy - 50, -70, hy - 82);
-      ctx.quadraticCurveTo(-110, hy - 40, -124, hy);
+      if (front) {
+        ctx.quadraticCurveTo(80, hy - 55, 16, hy - 78);
+        ctx.quadraticCurveTo(-40, hy - 58, -124, hy);
+      } else {
+        ctx.quadraticCurveTo(90, hy - 70, 30, hy - 60);
+        ctx.quadraticCurveTo(-30, hy - 50, -70, hy - 82);
+        ctx.quadraticCurveTo(-110, hy - 40, -124, hy);
+      }
       ctx.closePath();
     }, LINE);
     if (look.hair === "messy") {
@@ -485,7 +531,7 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
       ctx.arc(0, hy - 6, 126, Math.PI * 1.02, Math.PI * 1.98);
       ctx.closePath();
     }, LINE);
-    blob(ctx, cap, () => ctx.roundRect(40, hy - 34, 150, 30, 15), LINE);
+    blob(ctx, cap, () => (front ? ctx.roundRect(-88, hy - 40, 176, 28, 14) : ctx.roundRect(40, hy - 34, 150, 30, 15)), LINE);
   }
   if (look.hat === "police") {
     const cloth = look.hatColor ?? "#6B5B3E";
@@ -495,8 +541,8 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
       ctx.quadraticCurveTo(150, hy - 190, 134, hy - 70);
       ctx.closePath();
     }, LINE);
-    blob(ctx, INK, () => ctx.roundRect(-120, hy - 90, 290, 30, 15), 0);
-    blob(ctx, "#F4C542", () => circle(ctx, 20, hy - 136, 20), 6);
+    blob(ctx, INK, () => (front ? ctx.roundRect(-132, hy - 90, 264, 28, 14) : ctx.roundRect(-120, hy - 90, 290, 30, 15)), 0);
+    blob(ctx, "#F4C542", () => circle(ctx, front ? 0 : 20, hy - 136, 20), 6);
   }
   if (look.hat === "chef") {
     for (const [dx, r] of [[-60, 50], [0, 62], [64, 50]] as const) blob(ctx, "#FFFFFF", () => circle(ctx, dx, hy - 196, r), LINE);
@@ -505,14 +551,14 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
     ctx.fillRect(-86, hy - 210, 172, 50);
   }
 
-  const fx = 16;
+  const fx = front ? 0 : 16;
   const eyeY = hy - 6;
-  const eyes: Pt[] = [[fx - 40, eyeY], [fx + 44, eyeY]];
+  const eyes: Pt[] = front ? [[-42, eyeY], [42, eyeY]] : [[fx - 40, eyeY], [fx + 44, eyeY]];
   const blink = (t * 0.29) % 1 < 0.035 && mood !== "shocked";
 
-  if (look.mask) blob(ctx, INK, () => ctx.roundRect(-120, eyeY - 42, 245, 78, 30), 0);
+  if (look.mask) blob(ctx, INK, () => ctx.roundRect(-120, eyeY - 42, front ? 240 : 245, 78, 30), 0);
 
-  // Eyes.
+  // Eyes: when facing the camera, pupils sit directly on center so eye contact locks onto the viewer.
   for (const [ex, ey] of eyes) {
     if (mood === "sleep") {
       ctx.strokeStyle = INK;
@@ -534,8 +580,10 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
     const ry = blink ? 3 : 29 * big;
     blob(ctx, "#fff", () => ellipse(ctx, ex, ey, 24 * big, ry), 6);
     if (!blink) {
-      blob(ctx, INK, () => circle(ctx, ex + 7, ey + 2, mood === "shocked" ? 8 : 12), 0);
-      blob(ctx, "#fff", () => circle(ctx, ex + 10, ey - 3, 3.5), 0);
+      const gx = front ? 0 : 7;
+      const gy = front ? 0 : 2;
+      blob(ctx, INK, () => circle(ctx, ex + gx, ey + gy, mood === "shocked" ? 8 : 12), 0);
+      blob(ctx, "#fff", () => circle(ctx, ex + gx + 4, ey + gy - 4, 3.8), 0);
     }
     // Heavy lids: proud looks down its nose, deadpan barely bothers.
     if ((mood === "proud" || mood === "deadpan") && !blink) {
@@ -569,7 +617,11 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
     ctx.moveTo(eyes[0][0] + 36, eyeY - 4);
     ctx.lineTo(eyes[1][0] - 36, eyeY - 4);
     ctx.moveTo(eyes[0][0] - 36, eyeY - 6);
-    ctx.lineTo(-100, eyeY - 14);
+    ctx.lineTo(front ? -114 : -100, eyeY - (front ? 8 : 14));
+    if (front) {
+      ctx.moveTo(eyes[1][0] + 36, eyeY - 6);
+      ctx.lineTo(114, eyeY - 8);
+    }
     ctx.stroke();
   }
   if (look.shades) {
@@ -580,7 +632,11 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
     ctx.moveTo(eyes[0][0] + 38, eyeY - 16);
     ctx.lineTo(eyes[1][0] - 38, eyeY - 16);
     ctx.moveTo(eyes[0][0] - 38, eyeY - 16);
-    ctx.lineTo(-104, eyeY - 18);
+    ctx.lineTo(front ? -114 : -104, eyeY - (front ? 16 : 18));
+    if (front) {
+      ctx.moveTo(eyes[1][0] + 38, eyeY - 16);
+      ctx.lineTo(114, eyeY - 16);
+    }
     ctx.stroke();
     ctx.strokeStyle = "rgba(255,255,255,0.45)";
     ctx.lineWidth = 5;
@@ -597,7 +653,6 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
   ctx.lineWidth = 10;
   const [l, r] = eyes;
   const brows = (left: [number, number], right: [number, number]) => {
-    // Each pair is [outer end, inner end] lift.
     ctx.beginPath();
     ctx.moveTo(l[0] - 22, eyeY - 48 - left[0]);
     ctx.lineTo(l[0] + 22, eyeY - 48 - left[1]);
@@ -614,20 +669,21 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
   ctx.strokeStyle = INK;
   ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.arc(fx + 12, hy + 28, 12, -Math.PI * 0.4, Math.PI * 0.6);
+  if (front) ctx.arc(0, hy + 26, 9, Math.PI * 0.15, Math.PI * 0.85);
+  else ctx.arc(fx + 12, hy + 28, 12, -Math.PI * 0.4, Math.PI * 0.6);
   ctx.stroke();
   if (mood === "happy" || mood === "proud") {
     ctx.fillStyle = "rgba(255,95,125,0.35)";
     for (const [cx] of eyes) {
       ctx.beginPath();
-      circle(ctx, cx + (cx < fx ? -14 : 12), hy + 44, 20);
+      circle(ctx, cx + (front ? (cx < 0 ? -18 : 18) : cx < fx ? -14 : 12), hy + 44, 20);
       ctx.fill();
     }
   }
-  if (look.bindi) blob(ctx, "#D62828", () => circle(ctx, fx + 4, eyeY - 62, 9), 0);
+  if (look.bindi) blob(ctx, "#D62828", () => circle(ctx, front ? 0 : fx + 4, eyeY - 62, 9), 0);
 
   // Mouth: opens with the voice's loudness, widens with its brightness.
-  const mx = fx + 6;
+  const mx = front ? 0 : fx + 6;
   const my = hy + 70;
   if (talk > 0.06) {
     const open = 10 + 34 * talk;
@@ -656,4 +712,5 @@ function drawHead(ctx: Ctx, look: Look, mood: Mood, talk: number, shape: number,
       ctx.quadraticCurveTo(mx, my - 24, mx - 38, my - 14);
     }, 0);
   }
+  ctx.restore();
 }

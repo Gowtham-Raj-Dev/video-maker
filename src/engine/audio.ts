@@ -352,35 +352,62 @@ function duckCurve(spans: Span[], length: number, on: boolean): Float32Array {
   return curve;
 }
 
-/** Every line placed in time, its mouth worked out, and the sound mixed. `voices` null makes a silent preview. */
+/** Every line and clip placed in time, its mouth worked out, and the sound mixed. `voices` null makes a silent preview (unless there are only media clips). */
 export function buildTimeline(
   lines: Line[],
   project: Project,
   voices: Array<{ samples: Float32Array; rate: number }> | null,
   ownMusic: Float32Array | null = null,
   videoSound: Float32Array | null = null,
+  clipAudios: Record<string, Float32Array | null> | null = null,
 ): Timeline {
   const spans: Span[] = [];
   let cursor = LEAD_IN;
   const gap = project.lineGap ?? GAP;
+  const dialogueLines = lines.filter((l) => !l.clipId);
+  let voiceCursor = 0;
+
   lines.forEach((line, i) => {
-    const last = i === lines.length - 1;
-    if (i) cursor += last && project.punch && lines.length > 2 ? Math.max(PUNCH_PAUSE, gap) : gap;
+    const isLastDialogue = !line.clipId && line === dialogueLines[dialogueLines.length - 1];
+    if (i) cursor += isLastDialogue && project.punch && dialogueLines.length > 2 ? Math.max(PUNCH_PAUSE, gap) : gap;
     cursor += line.pause ?? 0;
-    const voice = voices?.[i];
+
+    if (line.clipId) {
+      const clip = project.clips?.[line.clipId];
+      const seconds = clip
+        ? clip.kind === "video"
+          ? Math.max(0.25, (clip.trimEnd ?? clip.duration) - (clip.trimStart ?? 0))
+          : Math.max(0.5, clip.duration)
+        : 2;
+      spans.push({
+        line,
+        start: cursor,
+        end: cursor + seconds,
+        envelope: new Float32Array(1),
+        shape: new Float32Array(1),
+        clip,
+      });
+      cursor += seconds;
+      return;
+    }
+
+    const voice = voices?.[voiceCursor];
+    voiceCursor++;
     const seconds = voice ? voice.samples.length / voice.rate : Math.max(1.1, line.text.length * 0.065);
     const mouth = voice ? mouthOf(voice.samples, voice.rate) : fakeMouth(seconds, i * 1.7);
     spans.push({ line, start: cursor, end: cursor + seconds, ...mouth });
     cursor += seconds;
   });
+
+  const hasDialogue = dialogueLines.length > 0;
   const duration = cursor + TAIL;
-  if (!voices) return { spans, duration, audio: null, silent: true };
+  if (!spans.length) return { spans, duration, audio: null, silent: true };
 
   const audio = new Float32Array(Math.ceil(duration * MIX_RATE));
-  // Music (and the video's own sound) dip while someone speaks, so the words stay clear.
-  const duck = duckCurve(spans, audio.length, project.duck ?? false);
+  const speechSpans = spans.filter((s) => !s.clip || (s.clip.kind === "video" && (s.clip.volume ?? 1) > 0 && clipAudios?.[s.clip.id]));
+  // Music (and the background video's sound) dip while someone speaks or a video clip with audio plays.
+  const duck = duckCurve(speechSpans, audio.length, project.duck ?? false);
   if (project.music === "custom") {
-    // The visitor's own track from where they chose, looped under the whole video and faded at both ends.
     if (ownMusic?.length) {
       const gain = 0.3 * project.musicVolume;
       const fade = MIX_RATE * 0.8;
@@ -394,22 +421,41 @@ export function buildTimeline(
     for (let i = 0; i < audio.length; i++) audio[i] += music[i] * gain * duck[i];
   }
   if (project.background === "video" && videoSound?.length && (project.videoVolume ?? 0) > 0) {
-    // The background video's own sound, in step with its picture (it loops the same way).
     const gain = 0.8 * (project.videoVolume ?? 0);
     const skip = Math.min(videoSound.length - 1, Math.max(0, Math.round((project.videoStart ?? 0) * MIX_RATE)));
     const loop = videoSound.length - skip;
     for (let i = 0; i < audio.length; i++) audio[i] += videoSound[skip + (i % loop)] * gain * duck[i];
   }
-  spans.forEach((span, i) => resampleInto(audio, span.start, voices[i].samples, voices[i].rate, 0.95));
+
+  let vIdx = 0;
+  spans.forEach((span) => {
+    if (span.clip) {
+      const clipSound = clipAudios?.[span.clip.id];
+      const vol = span.clip.volume ?? 1;
+      if (span.clip.kind === "video" && clipSound?.length && vol > 0) {
+        const skip = Math.min(clipSound.length - 1, Math.max(0, Math.round((span.clip.trimStart ?? 0) * MIX_RATE)));
+        const startSample = Math.round(span.start * MIX_RATE);
+        const maxLen = Math.min(Math.round((span.end - span.start) * MIX_RATE), clipSound.length - skip);
+        for (let j = 0; j < maxLen && startSample + j < audio.length; j++) {
+          audio[startSample + j] += clipSound[skip + j] * vol;
+        }
+      }
+      return;
+    }
+    const v = voices?.[vIdx++];
+    if (v) resampleInto(audio, span.start, v.samples, v.rate, 0.95);
+  });
+
   if (project.sfx) {
-    if (project.mode === "captions") spans.forEach((span, i) => whoosh(audio, span.start - 0.22, 0.12, 777 + i * 31));
-    else spans.forEach((span, i) => i && pop(audio, span.start - 0.06, 0.1));
-    if (project.punch && spans.length > 1) rimshot(audio, spans[spans.length - 1].end + 0.15, 0.3);
+    const dSpans = spans.filter((s) => !s.clip);
+    if (project.mode === "captions") dSpans.forEach((span, i) => whoosh(audio, span.start - 0.22, 0.12, 777 + i * 31));
+    else dSpans.forEach((span, i) => i && pop(audio, span.start - 0.06, 0.1));
+    if (project.punch && dSpans.length > 1) rimshot(audio, dSpans[dSpans.length - 1].end + 0.15, 0.3);
   }
   // A soft limiter, so music and voice together never clip.
   for (let i = 0; i < audio.length; i++) {
     const s = audio[i];
     audio[i] = Math.abs(s) < 0.8 ? s : Math.sign(s) * (0.8 + 0.2 * Math.tanh((Math.abs(s) - 0.8) / 0.2));
   }
-  return { spans, duration, audio, silent: false };
+  return { spans, duration, audio, silent: !voices && hasDialogue };
 }
