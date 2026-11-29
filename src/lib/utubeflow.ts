@@ -40,7 +40,7 @@ export function linkToUTubeFlowParent(): () => void {
     // UTubeFlow's light / dark theme: sent on load and again whenever it is switched there.
     const dark = data.theme === "dark";
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0a1310" : "#F6F4EF");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#F6F4EF");
   };
   window.addEventListener("message", onMessage);
   // Nothing private in a hello; the parent answers only if it is UTubeFlow, and we check its origin.

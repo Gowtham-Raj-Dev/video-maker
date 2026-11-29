@@ -9,6 +9,7 @@ import { Avatar } from "@/components/Avatar";
 import { FeatureVote } from "@/components/FeatureVote";
 import { Logo } from "@/components/Logo";
 import { Select, type Option } from "@/components/Select";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { CanvaTimeline, type AddClipAction } from "@/components/Timeline";
 import { speakFreeLine, speakerGender, usePlayer } from "@/components/usePlayer";
 import { buildTimeline } from "@/engine/audio";
@@ -1498,6 +1499,8 @@ export function Editor() {
             <span className="hidden sm:inline">{voices ? "Re-voice AI" : keys.length ? "Generate AI voice" : "AI voice (Key)"}</span>
           </button>
         )}
+
+        <ThemeToggle />
 
         <button type="button" className="btn btn-sm cv-export-btn" disabled={busy} onClick={() => exportVideo(false)}>
           <Download size={15} /> Export

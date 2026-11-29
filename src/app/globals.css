@@ -3281,55 +3281,135 @@ html.vm-embed {
   }
 }
 
-/* ==== Dark theme: inside UTubeFlow when it is dark (it sends the theme) ==== */
+/* ==== Theme Switcher (Light / Pure Black Night) ==== */
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-3);
+  flex: none;
+}
+.theme-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.theme-switch button:hover {
+  color: var(--fg);
+}
+.theme-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--line);
+}
+.theme-switch button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ==== Night theme: pure black (#000000) ==== */
 :root[data-theme="dark"] {
-  --bg: #0a1310;
-  --surface: #0e1915;
-  --surface-2: #111f1a;
-  --surface-3: #172a23;
-  --line: #1c2d27;
-  --line-2: #2a4239;
-  --fg: #e9f6f0;
-  --muted: #a8bab2;
-  --subtle: #7a8e86;
-  --accent: #ff6a35;
-  --accent-strong: #ff8a5e;
-  --accent-soft: rgba(255, 106, 53, 0.13);
-  --ok: #4ade80;
-  --ok-soft: rgba(74, 222, 128, 0.1);
-  --warn: #f5b84b;
-  --warn-soft: rgba(245, 184, 75, 0.1);
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #0a0a0a;
+  --surface-3: #141414;
+  --line: #1f1f1f;
+  --line-2: #2f2f2f;
+  --fg: #ffffff;
+  --muted: #a6a6a6;
+  --subtle: #787878;
+  --accent: #ff5b24;
+  --accent-strong: #ff7c4d;
+  --accent-soft: rgba(255, 91, 36, 0.16);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.12);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.12);
   --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.1);
+  --danger-soft: rgba(251, 113, 133, 0.12);
   --shadow-sm: none;
-  --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 24px 60px -16px rgba(0, 0, 0, 0.92);
   color-scheme: dark;
 }
 :root[data-theme="dark"] * {
-  scrollbar-color: #2a4239 transparent;
+  scrollbar-color: #2f2f2f #000000;
+}
+:root[data-theme="dark"] ::selection {
+  background: rgba(255, 91, 36, 0.36);
+  color: #ffffff;
+}
+:root[data-theme="dark"] .nav {
+  background: rgba(0, 0, 0, 0.9);
+}
+:root[data-theme="dark"] .btn {
+  background: #0a0a0a;
+  border-color: var(--line-2);
+  color: var(--fg);
 }
 :root[data-theme="dark"] .btn:hover:not(:disabled),
 :root[data-theme="dark"] .field:hover,
 :root[data-theme="dark"] .sel-btn:hover {
-  border-color: #3a564b;
+  background: #141414;
+  border-color: #444444;
 }
 :root[data-theme="dark"] .btn-primary,
 :root[data-theme="dark"] .tp-play {
-  border-color: var(--fg);
-  background: var(--fg);
-  color: #0a1310;
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #000000;
 }
 :root[data-theme="dark"] .btn-primary:hover:not(:disabled),
 :root[data-theme="dark"] .tp-play:hover {
-  background: #ffffff;
-  border-color: #ffffff;
+  background: #e8e8e8;
+  border-color: #e8e8e8;
+}
+:root[data-theme="dark"] .btn-teal,
+:root[data-theme="dark"] .btn-accent {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+:root[data-theme="dark"] .btn-teal:hover:not(:disabled),
+:root[data-theme="dark"] .btn-accent:hover:not(:disabled) {
+  border-color: #ff7040;
+  background: #ff7040;
+}
+:root[data-theme="dark"] .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+:root[data-theme="dark"] .btn-ghost:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--fg);
+}
+:root[data-theme="dark"] .field {
+  background: #050505;
+  border-color: var(--line-2);
+  color: var(--fg);
 }
 :root[data-theme="dark"] .field:focus,
 :root[data-theme="dark"] .sel-btn[aria-expanded="true"] {
-  box-shadow: 0 0 0 3px rgba(233, 246, 240, 0.1);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
 }
 :root[data-theme="dark"] .switch input {
-  background: #2a4239;
+  background: #2f2f2f;
 }
 :root[data-theme="dark"] .switch input:checked {
   background: var(--accent);
@@ -3337,8 +3417,8 @@ html.vm-embed {
 :root[data-theme="dark"] .mode-pick button[aria-checked="true"] .mode-icon,
 :root[data-theme="dark"] .ai-steps > li::before,
 :root[data-theme="dark"] .lib-badge {
-  background: var(--fg);
-  color: #0a1310;
+  background: #ffffff;
+  color: #000000;
 }
 :root[data-theme="dark"] .note-error,
 :root[data-theme="dark"] .note-ok,
@@ -3352,43 +3432,47 @@ html.vm-embed {
   color: #ffb08f;
 }
 :root[data-theme="dark"] .ai-cta {
-  border-color: rgba(255, 106, 53, 0.35);
+  border-color: rgba(255, 91, 36, 0.35);
 }
 :root[data-theme="dark"] .ai-cta:hover {
-  background: rgba(255, 106, 53, 0.2);
+  background: rgba(255, 91, 36, 0.22);
 }
 :root[data-theme="dark"] .ed-stage {
-  background-color: #08100d;
-  background-image: radial-gradient(rgba(233, 246, 240, 0.07) 1px, transparent 1px);
+  background-color: #000000;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
 }
 :root[data-theme="dark"] .ed-stage canvas {
-  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 0 0 1px rgba(255, 255, 255, 0.14));
+}
+:root[data-theme="dark"] .cv-stage canvas {
+  filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.95));
 }
 :root[data-theme="dark"] .tl2-clip,
 :root[data-theme="dark"] .tl2-clip span {
   color: var(--fg);
 }
 :root[data-theme="dark"] .tl2-clip span {
-  opacity: 0.75;
+  opacity: 0.78;
 }
 :root[data-theme="dark"] .tl2-clip[data-on="true"] {
-  box-shadow: inset 0 0 0 1px rgba(233, 246, 240, 0.3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
 }
 :root[data-theme="dark"] .tl2-music {
-  border-color: rgba(255, 106, 53, 0.3);
-  background: repeating-linear-gradient(90deg, rgba(255, 106, 53, 0.14) 0 6px, rgba(255, 106, 53, 0.22) 6px 8px);
+  border-color: rgba(255, 91, 36, 0.32);
+  background: repeating-linear-gradient(90deg, rgba(255, 91, 36, 0.14) 0 6px, rgba(255, 91, 36, 0.22) 6px 8px);
   color: #ffb08f;
 }
 :root[data-theme="dark"] .tl2-bar i {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 :root[data-theme="dark"] .dlg-backdrop {
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.78);
 }
-:root[data-theme="dark"] .dlg {
-  border-color: var(--line-2);
-}
+:root[data-theme="dark"] .dlg,
+:root[data-theme="dark"] .sel-pop,
+:root[data-theme="dark"] .cv-tl-add-pop,
 :root[data-theme="dark"] .voice-gate {
+  background: #0a0a0a;
   border-color: var(--line-2);
 }
 :root[data-theme="dark"] .swatch span {
@@ -3404,6 +3488,16 @@ html.vm-embed {
 :root[data-theme="dark"] .pill-warn {
   background: var(--warn-soft);
   color: var(--warn);
+}
+:root[data-theme="dark"] .cv-top .cv-new-btn {
+  border-color: rgba(255, 91, 36, 0.45);
+}
+:root[data-theme="dark"] .cv-key-box[data-ok="true"] {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+:root[data-theme="dark"] .cta {
+  background: #0a0a0a;
+  border: 1px solid var(--line-2);
 }
 
 /* ==== Studio Editor Layout & Timeline (warm neutral theme, Canva-model workflow) ==== */

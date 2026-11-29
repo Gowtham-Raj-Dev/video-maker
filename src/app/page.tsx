@@ -6,6 +6,7 @@ import { GOAL } from "@/lib/requests";
 import { HeroProduct } from "@/components/HeroProduct";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { BACKGROUNDS } from "@/engine/backgrounds";
 import { CHARACTERS, STYLES, VOICES } from "@/engine/characters";
 import { FAQ, SITE } from "@/lib/site";
@@ -68,6 +69,7 @@ export default function Home() {
             <a href="#faq">FAQ</a>
           </nav>
           <Link href="/editor/" className="btn btn-primary">Open editor</Link>
+          <ThemeToggle />
         </div>
       </header>
 

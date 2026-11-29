@@ -102,8 +102,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Inside UTubeFlow, its dark theme from the first paint (the frame address says which). */}
-        <script dangerouslySetInnerHTML={{ __html: `try{if(window.parent!==window&&/[?&]embed=utubeflow/.test(location.search)&&/[?&]theme=dark/.test(location.search))document.documentElement.dataset.theme="dark"}catch(e){}` }} />
+        {/* Apply persisted Light / Pure Black Night theme before first paint (with UTubeFlow embed support). */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var s=localStorage.getItem("videomaker.theme.v1");var d=window.parent!==window&&/[?&]embed=utubeflow/.test(location.search)&&/[?&]theme=dark/.test(location.search);var t=d?"dark":(s==="dark"||s==="light"?s:"light");document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="dark"?"#000000":"#F6F4EF");}catch(e){}` }} />
         {/* The hero's font (Instrument Sans, Latin): fetch it with the HTML. */}
         <link rel="preload" href="/fonts/instrument-sans-400-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
