@@ -67,6 +67,7 @@ export default function Home() {
             <a href="#languages">Languages</a>
             <a href="#how">How it works</a>
             <a href="#faq">FAQ</a>
+            <Link href="/community/">Community</Link>
           </nav>
           <div className="nav-actions">
             <ThemeToggle />

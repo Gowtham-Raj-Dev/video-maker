@@ -5,6 +5,7 @@ import "./google-fonts.css";
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import AdSenseScript from "@/components/AdSenseScript";
+import RouteScrollReset from "@/components/RouteScrollReset";
 import { ADSENSE_CLIENT } from "@/lib/adsense";
 import { SITE } from "@/lib/site";
 
@@ -123,6 +124,7 @@ gtag('config', 'G-E7XZ96YCVC');`,
         />
       </head>
       <body>
+        <RouteScrollReset />
         {children}
         <Analytics />
         {ADSENSE_CLIENT ? <AdSenseScript client={ADSENSE_CLIENT} /> : null}

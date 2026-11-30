@@ -76,6 +76,7 @@ export function SiteFooter() {
           <nav aria-label="Contact">
             <h2>Contact</h2>
             <ul>
+              <li><Link href="/community/">Community messages</Link></li>
               <li><Link href="/contact/">Contact page</Link></li>
               <li><a href={WHATSAPP} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
               <li><a href={`mailto:${SITE.email}`}>Email</a></li>
