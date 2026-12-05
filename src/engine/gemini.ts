@@ -494,6 +494,34 @@ export interface ScriptAsk {
   /** true: the AI picks `people` of `cast` who fit the story; false: it uses exactly `cast`. */
   pick: boolean;
   backgrounds: string[];
+  /** A text-only video: one narrator, no cartoon cast and no place. */
+  narration?: boolean;
+}
+
+/** The request for a text-only video: one narrator speaks every line, shown as big captions. */
+function narrationPrompt(ask: ScriptAsk, forAnotherAi: boolean): string {
+  const pipe = ask.language === "tanglish" || ask.language === "hinglish";
+  return [
+    `Write a short ${ask.tone} narration for a vertical text video (big captions on a plain screen) about: ${ask.topic}`,
+    "One narrator speaks every line. Use the speaker name Narrator for every line.",
+    `About ${ask.lines} lines. Each line is one short sentence (under 14 words), easy to say aloud. The first line is a hook that makes people keep watching; the last line is the takeaway or a question for the comments.`,
+    LANGUAGE_RULES[ask.language] ?? LANGUAGE_RULES.english,
+    "Format, one line each, nothing else:",
+    pipe ? "Narrator (mood): spoken words | subtitle words" : "Narrator (mood): spoken words",
+    "Mood is one of: normal, happy, sad, shocked, angry, proud, deadpan, sleepy. The name and moods stay in English.",
+    `First line: Title: <a short catchy hook for the video, under 45 characters, ${pipe ? "in English letters" : "in the same language as the lines"}>.`,
+    "No stage directions, no markdown, no quotes around lines. Keep it clean and family-friendly.",
+    ...(forAnotherAi
+      ? [
+          "",
+          "Example of the exact format:",
+          "Title: You won't believe the last one 🤯",
+          pipe ? `Narrator (happy): ${ask.language === "tanglish" ? "இதை கேளுங்க! | Idha kelunga!" : "यह सुनो! | Yeh suno!"}` : "Narrator (happy): Listen to this!",
+          "",
+          "Reply with only the script inside one plain-text code block — nothing before or after it.",
+        ]
+      : []),
+  ].join("\n");
 }
 
 /**
@@ -501,6 +529,7 @@ export interface ScriptAsk {
  * the visitor — to ChatGPT, Claude or any other AI, whose reply is pasted back.
  */
 export function scriptPrompt(ask: ScriptAsk, forAnotherAi = false): string {
+  if (ask.narration) return narrationPrompt(ask, forAnotherAi);
   const pipe = ask.language === "tanglish" || ask.language === "hinglish";
   const roster = ask.cast.map((c) => `- ${c.name}: ${c.about}`).join("\n");
   const first = ask.cast[0]?.name ?? "Meena";

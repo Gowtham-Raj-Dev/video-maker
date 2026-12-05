@@ -71,7 +71,8 @@ export default function Home() {
           </nav>
           <div className="nav-actions">
             <ThemeToggle />
-            <Link href="/editor/" className="btn btn-primary">Open editor</Link>
+            <Link href="/editor/" className="btn btn-ghost">Editor</Link>
+            <Link href="/create/" className="btn btn-primary">Create video</Link>
           </div>
         </div>
       </header>
@@ -85,8 +86,8 @@ export default function Home() {
               Write the dialogue. {CHARACTERS.length} ready-made characters speak it with AI voices, lip sync, word-by-word captions and music — or go text-only with big captions on a plain screen. Exported as an MP4 for Shorts, Reels and YouTube.
             </p>
             <div className="hero-cta">
-              <Link href="/editor/" className="btn btn-primary btn-lg">Start a video — free <ArrowRight size={17} /></Link>
-              <a href="#how" className="btn btn-lg">See how it works</a>
+              <Link href="/create/" className="btn btn-primary btn-lg">Create a video — free <ArrowRight size={17} /></Link>
+              <Link href="/editor/" className="btn btn-lg">Open the editor</Link>
             </div>
             <p className="hero-meta">No sign-up · No watermark · Runs in your browser with your own Gemini API key</p>
           </div>
@@ -217,7 +218,7 @@ export default function Home() {
               ))}
             </ol>
             <div className="hero-cta" style={{ justifyContent: "flex-start" }}>
-              <Link href="/editor/" className="btn btn-primary btn-lg">Make a video <ArrowRight size={17} /></Link>
+              <Link href="/create/" className="btn btn-primary btn-lg">Make a video <ArrowRight size={17} /></Link>
               <a href="https://utubeflow.codelove.in" target="_blank" rel="noopener noreferrer" className="btn btn-lg">Open UTubeFlow</a>
             </div>
           </div>
@@ -310,9 +311,9 @@ export default function Home() {
             <div className="cta">
               <div>
                 <h2>Make your first one in five minutes.</h2>
-                <p>Open the editor, load the sample and press play.</p>
+                <p>Describe it in one line — the script, voices, captions and music are made for you.</p>
               </div>
-              <Link href="/editor/" className="btn btn-accent btn-lg">Open the editor <ArrowRight size={17} /></Link>
+              <Link href="/create/" className="btn btn-accent btn-lg">Create a video <ArrowRight size={17} /></Link>
             </div>
           </div>
         </section>
