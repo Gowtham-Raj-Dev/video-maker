@@ -3,7 +3,8 @@
  * bulk uploader and scheduler, without downloading it first.
  *
  * Video Maker opens UTubeFlow's upload page in a named tab. That tab (window.opener = us) says hello;
- * we answer and send the video. Origins are checked on both sides.
+ * we answer and send the video. The tab stays linked, so the next video goes straight to it.
+ * Origins are checked on both sides.
  *   UTubeFlow tab → Video Maker: { type: "utubeflow:hello", kind }
  *   Video Maker → UTubeFlow tab: { type: "videomaker:linked" }
  *   Video Maker → UTubeFlow tab: { type: "videomaker:clips", kind, clips: [{ name, type, blob, title, description, index }] }
@@ -93,37 +94,153 @@ export interface SendVideo {
   kind: "short" | "video";
 }
 
+/** The browser stopped UTubeFlow's tab from opening (no click just before it): ask for one tap. */
+export class PopupBlockedError extends Error {
+  constructor() {
+    super("Your browser stopped UTubeFlow from opening. Tap “Upload on UTubeFlow” once, or allow pop-ups for this site.");
+    this.name = "PopupBlockedError";
+  }
+}
+
 /**
- * Opens UTubeFlow and sends the video once its tab says hello. Resolves with how many videos it took;
- * rejects if it never answers (closed, blocked, not signed in yet).
+ * The UTubeFlow tab stays linked after the first video, so later videos go straight to it (no new tab,
+ * no pop-up blocker). Only one video is on its way at a time.
  */
-export function sendToUTubeFlow(video: SendVideo, onLinked: () => void): Promise<number> {
-  const tab = window.open(`${UTUBEFLOW_URL}/upload/${video.kind}?from=videomaker`, TAB);
-  if (!tab) return Promise.reject(new Error("Your browser blocked the UTubeFlow tab. Allow pop-ups for this site and try again."));
-  return new Promise((resolve, reject) => {
-    let sent = false;
-    const timer = window.setTimeout(() => {
-      done();
-      reject(new Error(sent ? "UTubeFlow didn't confirm. Check its tab: sign in with Google there, then send again." : "UTubeFlow didn't answer. Sign in on its tab, keep it open, then press Send again."));
-    }, 120_000);
-    const onMessage = (e: MessageEvent) => {
-      if (!isUTubeFlowOrigin(e.origin) || e.source !== tab) return;
-      const data = e.data as { type?: string; count?: unknown };
-      if (data?.type === "utubeflow:hello") {
-        onLinked();
-        tab.postMessage({ type: "videomaker:linked" }, e.origin);
-        const clip = { name: video.fileName, type: video.blob.type || "video/mp4", blob: video.blob, title: video.title.slice(0, 100), description: video.description, index: 1 };
-        tab.postMessage({ type: "videomaker:clips", kind: video.kind, clips: [clip] }, e.origin);
-        sent = true;
-      } else if (data?.type === "utubeflow:received") {
-        done();
-        resolve(Number(data.count) || 0);
+let tab: Window | null = null;
+let tabOrigin: string | null = null;
+type Pending = { video: SendVideo; resolve: (n: number) => void; reject: (e: Error) => void; onLinked?: () => void; sent: boolean; timer: number; retry: number };
+let pending: Pending | null = null;
+const watchers = new Set<(linked: boolean) => void>();
+let listening = false;
+
+const uploadUrl = (kind: SendVideo["kind"]) => `${UTUBEFLOW_URL}/upload/${kind}?from=videomaker`;
+export const isUTubeFlowLinked = () => Boolean(tab && !tab.closed && tabOrigin);
+const notify = () => watchers.forEach((w) => w(isUTubeFlowLinked()));
+
+/** Calls back whenever the UTubeFlow tab links or closes; returns the unsubscribe. */
+export function watchUTubeFlowLink(cb: (linked: boolean) => void): () => void {
+  listen();
+  watchers.add(cb);
+  cb(isUTubeFlowLinked());
+  return () => void watchers.delete(cb);
+}
+
+function finish(p: Pending) {
+  window.clearTimeout(p.timer);
+  window.clearTimeout(p.retry);
+  if (pending === p) pending = null;
+}
+
+function post(p: Pending) {
+  if (!tab || !tabOrigin) return;
+  const v = p.video;
+  const clip = { name: v.fileName, type: v.blob.type || "video/mp4", blob: v.blob, title: v.title.slice(0, 100), description: v.description, index: 1 };
+  tab.postMessage({ type: "videomaker:clips", kind: v.kind, clips: [clip] }, tabOrigin);
+  p.sent = true;
+  // Its upload page answers at once. No answer: the tab is on another UTubeFlow page, so bring it back
+  // to the upload page; that page says hello again and gets the video.
+  window.clearTimeout(p.retry);
+  p.retry = window.setTimeout(() => {
+    if (pending !== p || !tab || tab.closed) return;
+    p.sent = false;
+    tabOrigin = null;
+    try {
+      tab.location.href = uploadUrl(v.kind);
+    } catch {
+      // Can't steer it: the main timeout reports it.
+    }
+  }, 5000);
+}
+
+function listen() {
+  if (listening || typeof window === "undefined") return;
+  listening = true;
+  window.addEventListener("message", (e: MessageEvent) => {
+    if (!tab || e.source !== tab || !isUTubeFlowOrigin(e.origin)) return;
+    const data = e.data as { type?: string; count?: unknown };
+    if (data?.type === "utubeflow:hello") {
+      tabOrigin = e.origin;
+      tab.postMessage({ type: "videomaker:linked" }, e.origin);
+      notify();
+      if (pending && !pending.sent) {
+        pending.onLinked?.();
+        post(pending);
       }
-    };
-    const done = () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
-    };
-    window.addEventListener("message", onMessage);
+    } else if (data?.type === "utubeflow:received" && pending) {
+      const p = pending;
+      finish(p);
+      p.resolve(Number(data.count) || 0);
+    }
+  });
+  window.setInterval(() => {
+    if (tab && tab.closed) {
+      tab = null;
+      tabOrigin = null;
+      notify();
+      if (pending) {
+        const p = pending;
+        finish(p);
+        p.reject(new Error("The UTubeFlow tab was closed before the video arrived. Press Upload on UTubeFlow again."));
+      }
+    }
+  }, 1500);
+}
+
+/** Opens UTubeFlow's upload page now (call from a click), so the video can go there by itself later. */
+export function connectUTubeFlow(kind: SendVideo["kind"]): boolean {
+  listen();
+  if (isUTubeFlowLinked()) {
+    try {
+      tab!.focus();
+    } catch {
+      // Fine.
+    }
+    return true;
+  }
+  const w = window.open(uploadUrl(kind), TAB);
+  if (!w) return false;
+  tab = w;
+  tabOrigin = null;
+  return true;
+}
+
+/**
+ * Sends the video to UTubeFlow: straight to its tab when one is linked, else opens it and sends once it
+ * says hello (after the visitor signs in there, if they must). Resolves with how many videos it took.
+ * Rejects with PopupBlockedError when the tab can't open without a click.
+ */
+export function sendToUTubeFlow(video: SendVideo, onLinked?: () => void): Promise<number> {
+  listen();
+  if (pending) {
+    const old = pending;
+    finish(old);
+    old.reject(new Error("A newer video was sent instead."));
+  }
+  return new Promise((resolve, reject) => {
+    const p: Pending = { video, resolve, reject, onLinked, sent: false, timer: 0, retry: 0 };
+    p.timer = window.setTimeout(() => {
+      finish(p);
+      reject(new Error(p.sent ? "UTubeFlow didn't confirm. Check its tab, then press Upload on UTubeFlow again." : "UTubeFlow didn't answer. Sign in with Google on its tab, keep it open, then press Upload on UTubeFlow again."));
+    }, 5 * 60_000);
+    pending = p;
+    if (isUTubeFlowLinked()) {
+      post(p);
+      try {
+        tab!.focus();
+      } catch {
+        // Fine.
+      }
+      return;
+    }
+    if (!tab || tab.closed) {
+      const w = window.open(uploadUrl(video.kind), TAB);
+      if (!w) {
+        finish(p);
+        return reject(new PopupBlockedError());
+      }
+      tab = w;
+      tabOrigin = null;
+    }
+    // Else: a tab opened by connectUTubeFlow is still loading; its hello sends the video.
   });
 }

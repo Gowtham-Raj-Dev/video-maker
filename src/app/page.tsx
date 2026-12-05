@@ -1,8 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { FeatureVote } from "@/components/FeatureVote";
 import { Figure } from "@/components/Figure";
-import { GOAL } from "@/lib/requests";
+import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { HeroProduct } from "@/components/HeroProduct";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -186,14 +185,7 @@ export default function Home() {
                 </div>
               </div>
             ))}
-            <div className="own-card">
-              <span className="own-badge">Coming soon</span>
-              <div>
-                <h3>Create your own character</h3>
-                <p>Pick the face, skin tone, hair, outfit and colours — or start from your own photo — and give them any voice. Your character, in every video you make. When {GOAL} people tap “I want this”, we build it.</p>
-              </div>
-              <FeatureVote feature="own-character" />
-            </div>
+            <OwnCharacterCard />
           </div>
         </section>
 

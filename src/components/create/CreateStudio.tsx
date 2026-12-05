@@ -1,11 +1,12 @@
 "use client";
 
 import {
-  ArrowRight, Captions, Check, ChevronRight, Clapperboard, Copy, Download, ExternalLink, FileText, Film, LayoutTemplate, Loader2, Pencil, Plus, RefreshCw, Send, Sparkles, Trash2, X,
+  ArrowRight, Captions, Check, ChevronRight, Clapperboard, Copy, Download, ExternalLink, FileText, Film, LayoutTemplate, Loader2, Pencil, Plus, RefreshCw, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { splitKeys, withPool, writeMeta, type VideoMeta } from "@/engine/gemini";
 import { LANGUAGES, isStarterScript, parseScript } from "@/engine/script";
@@ -18,7 +19,7 @@ import {
   type CreateSettings, type RenderProgress, type ScriptSource,
 } from "@/lib/create";
 import { SITE } from "@/lib/site";
-import { isEmbeddedInUTubeFlow, linkToUTubeFlowParent, sendToUTubeFlow, sendToUTubeFlowParent } from "@/lib/utubeflow";
+import { PopupBlockedError, isEmbeddedInUTubeFlow, linkToUTubeFlowParent, sendToUTubeFlow, sendToUTubeFlowParent, watchUTubeFlowLink } from "@/lib/utubeflow";
 import { CreateVideoModal, type CreateRequest } from "./CreateVideoModal";
 import { CastEditor, KeyConnect, LookControls } from "./parts";
 
@@ -101,7 +102,8 @@ export function CreateStudio() {
   const [meta, setMeta] = useState<VideoMeta | null>(null);
   const [metaBusy, setMetaBusy] = useState(false);
   const [copiedField, setCopiedField] = useState("");
-  const [flow, setFlow] = useState<{ state: "idle" | "busy" | "done" | "error"; text: string }>({ state: "idle", text: "" });
+  const [flow, setFlow] = useState<{ state: "idle" | "busy" | "done" | "error" | "blocked"; text: string }>({ state: "idle", text: "" });
+  const [flowLinked, setFlowLinked] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const nonce = useRef(0);
@@ -153,7 +155,7 @@ export function CreateStudio() {
   }, [openResult]);
 
   useEffect(() => {
-    if (!isEmbeddedInUTubeFlow()) return;
+    if (!isEmbeddedInUTubeFlow()) return watchUTubeFlowLink(setFlowLinked);
     setEmbedded(true);
     return linkToUTubeFlowParent();
   }, []);
@@ -173,7 +175,7 @@ export function CreateStudio() {
     setModal({ nonce: nonce.current, topic, mode, source });
   };
 
-  async function make(project: Project, settings: CreateSettings, existingId?: string) {
+  async function make(project: Project, settings: CreateSettings, existingId?: string, autoSend = false) {
     setModal(null);
     setError("");
     let id = existingId;
@@ -205,8 +207,22 @@ export function CreateStudio() {
         project,
       });
       setList(next);
+      // Upload with UTubeFlow: give it a YouTube title, description and tags first (one Gemini text call).
+      let ytMeta = loadMeta(id);
+      const keys = splitKeys(keysText);
+      if (autoSend && !ytMeta && keys.length) {
+        setJob((j) => (j ? { ...j, note: "Writing the YouTube title & description…", share: 1 } : j));
+        try {
+          const language = LANGUAGES.find((l) => l.id === project.language)?.name ?? "English";
+          ytMeta = await withPool(keys, "text", (key, model) => writeMeta(key, model, project.script, language));
+          saveMeta(id, ytMeta);
+        } catch {
+          ytMeta = null; // The plain title and script summary are used instead.
+        }
+      }
       await openResult(id);
       showVideo(id, out.blob, out.ext);
+      if (autoSend) void deliver({ title: project.title || "Untitled video", project }, out.blob, out.ext, ytMeta);
     } catch (e) {
       if (!isAbort(e)) setError(messageOf(e));
       await openResult(id);
@@ -216,7 +232,7 @@ export function CreateStudio() {
     }
   }
 
-  const onCreate = (req: CreateRequest) => void make(req.project, req.settings);
+  const onCreate = (req: CreateRequest) => void make(req.project, req.settings, undefined, req.settings.afterMake === "utubeflow");
 
   const renderAgain = (item: SavedVideoProject) => {
     const s = { ...settingsOf(item.project, loadSettings()), voice: item.lastExport?.silent ? ("none" as const) : ("ai" as const), quality: (item.lastExport?.quality as CreateSettings["quality"]) ?? 1080, fps: item.lastExport?.fps ?? 30 };
@@ -267,22 +283,37 @@ export function CreateStudio() {
     }
   };
 
-  async function sendToFlow() {
-    if (!active || !shown) return;
-    setFlow({ state: "busy", text: embedded ? "Adding to Ready to Post…" : "Opening UTubeFlow… sign in there if it asks." });
+  /** Hands the MP4 to UTubeFlow: its Ready to Post when we're inside it, else its upload page in a tab. */
+  async function deliver(item: { title: string; project: Project }, blob: Blob, ext: string, m: VideoMeta | null) {
+    const tags = m?.tags?.length ? `\n\n${m.tags.slice(0, 15).map((t) => `#${t.replace(/[^\p{L}\p{N}]+/gu, "")}`).filter((t) => t.length > 1).join(" ")}` : "";
+    const send = {
+      blob,
+      fileName: `${fileNameOf(item.title)}.${ext}`,
+      title: m?.title || item.title || "Video",
+      description: m ? `${m.description}${m.description.includes("#") ? "" : tags}` : descriptionOf(item.project.script),
+      kind: item.project.format === "9:16" ? "short" : "video",
+    } as const;
+    setFlow({ state: "busy", text: embedded ? "Adding to Ready to Post…" : flowLinked ? "Sending to your UTubeFlow tab…" : "Opening UTubeFlow… sign in there if it asks." });
     try {
-      const send = {
-        blob: shown.blob,
-        fileName: `${fileNameOf(active.title)}.${shown.ext}`,
-        title: meta?.title || active.title || "Video",
-        description: meta?.description ?? descriptionOf(active.project.script),
-        kind: active.project.format === "9:16" ? "short" : "video",
-      } as const;
-      const count = embedded ? await sendToUTubeFlowParent(send) : await sendToUTubeFlow(send, () => setFlow({ state: "busy", text: "Connected — sending the video…" }));
-      setFlow({ state: count ? "done" : "error", text: count ? (embedded ? "Added to Ready to Post." : "Sent! It's in your UTubeFlow upload list — schedule it there.") : "UTubeFlow got the message but no video. Try again." });
+      const count = embedded
+        ? await sendToUTubeFlowParent(send)
+        : await sendToUTubeFlow(send, () => setFlow({ state: "busy", text: "UTubeFlow connected — sending the video…" }));
+      setFlow({
+        state: count ? "done" : "error",
+        text: count
+          ? embedded
+            ? "Added to Ready to Post."
+            : "In UTubeFlow now, with its title and description. Switch to the UTubeFlow tab and press Upload (now or scheduled)."
+          : "UTubeFlow got the message but no video. Try again.",
+      });
     } catch (e) {
-      setFlow({ state: "error", text: messageOf(e) });
+      setFlow({ state: e instanceof PopupBlockedError ? "blocked" : "error", text: messageOf(e) });
     }
+  }
+
+  function sendToFlow() {
+    if (!active || !shown) return;
+    void deliver(active, shown.blob, shown.ext, meta);
   }
 
   const downloadSrt = async () => {
@@ -434,6 +465,8 @@ export function CreateStudio() {
               </div>
             )}
           </section>
+
+          <OwnCharacterCard />
         </main>
       )}
 
@@ -467,8 +500,8 @@ export function CreateStudio() {
                   <Download size={15} /> Download {shownForActive?.ext.toUpperCase() ?? "MP4"}
                 </button>
                 <button type="button" className="btn" onClick={() => void downloadSrt()}><FileText size={15} /> Subtitles (.srt)</button>
-                <button type="button" className="btn" disabled={!shownForActive || flow.state === "busy"} onClick={() => void sendToFlow()}>
-                  {flow.state === "busy" ? <Loader2 size={15} className="spin" /> : <Send size={15} />} {embedded ? "Add to Ready to Post" : "Send to UTubeFlow"}
+                <button type="button" className="btn btn-accent" disabled={!shownForActive || flow.state === "busy"} onClick={sendToFlow}>
+                  {flow.state === "busy" ? <Loader2 size={15} className="spin" /> : <Upload size={15} />} {embedded ? "Add to Ready to Post" : "Upload on UTubeFlow"}
                 </button>
                 <Link className="btn btn-ghost" href={editorHref} onClick={() => setActiveProjectId(active.id)}><Pencil size={15} /> Open in editor</Link>
               </div>
@@ -528,6 +561,7 @@ export function CreateStudio() {
           onKeysChange={setKeys}
           onClose={() => setModal(null)}
           onCreate={onCreate}
+          embedded={embedded}
         />
       )}
 
@@ -546,6 +580,18 @@ export function CreateStudio() {
             <p className="cr-job-note">{job.note} {job.share > 0 && <b>{Math.round(job.share * 100)}%</b>}</p>
             <p className="cr-hint">Keep this tab open. Everything happens in your browser.</p>
             <button type="button" className="btn" onClick={() => abortRef.current?.abort()}><X size={15} /> Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {flow.state === "blocked" && view === "result" && shownForActive && (
+        <div className="cr-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setFlow({ state: "idle", text: "" })}>
+          <div className="cr-handoff" role="dialog" aria-modal="true" aria-labelledby="cr-handoff-title">
+            <span className="cr-handoff-icon"><Check size={22} /></span>
+            <h3 id="cr-handoff-title">Your video is ready</h3>
+            <p>Tap once to open UTubeFlow. The video, its title and description go there by themselves — then press Upload there.</p>
+            <button type="button" className="btn btn-accent btn-lg" onClick={sendToFlow} autoFocus><Upload size={17} /> Upload on UTubeFlow</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setFlow({ state: "idle", text: "" })}>Not now</button>
           </div>
         </div>
       )}

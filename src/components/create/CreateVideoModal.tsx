@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, Captions, Check, ChevronDown, Clapperboard, Copy, ExternalLink, LayoutTemplate, Loader2, PenLine, RefreshCw, Sparkles, Square, Wand2, X,
+  ArrowLeft, Captions, Check, ChevronDown, Clapperboard, Copy, ExternalLink, LayoutTemplate, Loader2, PenLine, RefreshCw, Sparkles, Square, Upload, Wand2, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -13,6 +13,7 @@ import { fixScriptLanguage, scriptPrompt, splitKeys, withPool, writeScript, type
 import { LANGUAGES, cleanPastedScript, languageProblems, parseScript, syncCast, templatesForLanguage } from "@/engine/script";
 import type { CastMember, LanguageId, Project, VideoMode } from "@/engine/types";
 import { buildProject, copyText, isAbort, loadSettings, messageOf, previewScript, saveSettings, settingsForMode, type CreateSettings, type ScriptSource } from "@/lib/create";
+import { connectUTubeFlow, watchUTubeFlowLink } from "@/lib/utubeflow";
 import { CastEditor, KeyConnect, LanguagePicker, LivePreview, LookControls, Row, Seg, useFonts } from "./parts";
 
 export interface CreateRequest {
@@ -28,6 +29,8 @@ interface Props {
   onKeysChange: (text: string) => void;
   onClose: () => void;
   onCreate: (req: CreateRequest) => void;
+  /** Inside UTubeFlow's Video Maker page: the video goes to its Ready to Post. */
+  embedded?: boolean;
 }
 
 const MODES: Record<VideoMode, { title: string; hint: string; icon: typeof Clapperboard }> = {
@@ -59,10 +62,12 @@ const OTHER_AIS: Array<{ name: string; url: (prompt: string) => string }> = [
 const LIBRARY = CHARACTERS.filter((c, i) => CHARACTERS.findIndex((x) => x.name === c.name) === i);
 const MAX_CHOSEN = 4;
 
-export function CreateVideoModal({ initialTopic, initialMode, initialSource, keysText, onKeysChange, onClose, onCreate }: Props) {
+export function CreateVideoModal({ initialTopic, initialMode, initialSource, keysText, onKeysChange, onClose, onCreate, embedded = false }: Props) {
   const fonts = useFonts();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const [flowLinked, setFlowLinked] = useState(false);
+  useEffect(() => (embedded ? undefined : watchUTubeFlowLink(setFlowLinked)), [embedded]);
 
   const [s, setS] = useState<CreateSettings>(() => settingsForMode(loadSettings(), initialMode));
   useEffect(() => saveSettings(s), [s]);
@@ -465,6 +470,40 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
             </div>
           )}
         </section>
+
+        <section className="cr-sec">
+          <h3 className="cr-sec-title"><span>✓</span> When the MP4 is ready</h3>
+          <Seg
+            label="When the MP4 is ready"
+            value={s.afterMake}
+            onChange={(v) => setS({ ...s, afterMake: v })}
+            items={[
+              { id: "show", name: "Show it to me" },
+              { id: "utubeflow", name: embedded ? "Add to Ready to Post" : "Upload with UTubeFlow" },
+            ]}
+          />
+          {s.afterMake === "utubeflow" && (
+            <div className="cr-flow-box">
+              <Upload size={16} />
+              <div>
+                {embedded ? (
+                  <p>The finished video goes straight to UTubeFlow&apos;s <b>Ready to Post</b>, with its title and description.</p>
+                ) : (
+                  <>
+                    <p>The finished video opens in <b>UTubeFlow</b> (free YouTube uploader) with its title and description filled in — pick <b>Upload now</b> or a time there.</p>
+                    {flowLinked ? (
+                      <p className="cr-flow-ok"><Check size={14} /> UTubeFlow tab is connected</p>
+                    ) : (
+                      <button type="button" className="btn btn-sm" onClick={() => connectUTubeFlow(s.format === "9:16" ? "short" : "video")}>
+                        <ExternalLink size={13} /> Open UTubeFlow now &amp; sign in (optional)
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
       </>
     );
 
@@ -547,7 +586,7 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
                   <button type="button" className="btn" onClick={() => void writeWithGemini()} disabled={Boolean(writing)}><RefreshCw size={14} /> Write again</button>
                 )}
                 <button type="button" className="btn btn-accent" onClick={generate} disabled={Boolean(writing) || !draftLines.length}>
-                  <Sparkles size={15} /> Generate video
+                  <Sparkles size={15} /> {s.afterMake === "utubeflow" ? (embedded ? "Generate & add to Ready to Post" : "Generate & upload") : "Generate video"}
                 </button>
               </div>
             </>

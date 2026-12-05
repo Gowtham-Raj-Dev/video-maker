@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { GOAL, hasRequested, requestFeature, watchCount, type Feature } from "@/lib/requests";
 
 /** "When 100 people ask, we build it": a live count from Firestore and one "I want this" per browser. */
-export function FeatureVote({ feature, compact = false }: { feature: Feature; compact?: boolean }) {
+export function FeatureVote({ feature, compact = false, onAsked }: { feature: Feature; compact?: boolean; onAsked?: () => void }) {
   const [count, setCount] = useState<number | null>(null);
   const [asked, setAsked] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "error">("idle");
@@ -21,6 +21,7 @@ export function FeatureVote({ feature, compact = false }: { feature: Feature; co
       await requestFeature(feature);
       setAsked(true);
       setState("idle");
+      onAsked?.();
     } catch {
       setState("error");
     }

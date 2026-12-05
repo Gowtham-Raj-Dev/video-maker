@@ -5875,3 +5875,176 @@ html.vm-embed {
 .cr-raw summary:hover {
   color: var(--fg);
 }
+
+/* "Create your own character" popup (5 s after a page opens) */
+.ocp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(22, 21, 26, 0.45);
+  backdrop-filter: blur(3px);
+  animation: cr-fade 0.2s ease;
+}
+@media (min-width: 640px) {
+  .ocp-backdrop {
+    align-items: center;
+    padding: 16px;
+  }
+}
+.ocp {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: cr-rise 0.22s ease;
+}
+@media (min-width: 640px) {
+  .ocp {
+    border-radius: 20px;
+  }
+}
+.ocp-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+}
+.ocp-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding: 22px 20px 0;
+  border-bottom: 1.5px dashed var(--line-2);
+  background: var(--surface-2);
+}
+.ocp-you {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 92px;
+  margin: 0 0 6px 6px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 14px;
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ocp-body {
+  display: grid;
+  gap: 10px;
+  padding: 18px 22px 22px;
+}
+.ocp-body h2 {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: -0.01em;
+}
+.ocp-body p {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+.ocp-body .vote {
+  width: 100%;
+}
+.ocp-body .vote .btn {
+  justify-self: stretch;
+  width: 100%;
+  justify-content: center;
+}
+.ocp-later {
+  justify-self: center;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--subtle);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ocp-later:hover {
+  color: var(--fg);
+}
+.cr-home .own-card {
+  margin-top: 40px;
+}
+/* "When the MP4 is ready" box and the one-tap UTubeFlow handoff */
+.cr-flow-box {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.cr-flow-box > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.cr-flow-box p {
+  margin: 0 0 8px;
+}
+.cr-flow-box p:last-child {
+  margin-bottom: 0;
+}
+.cr-flow-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+  font-weight: 600;
+}
+.cr-handoff {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: cr-rise 0.2s ease;
+}
+@media (min-width: 640px) {
+  .cr-handoff {
+    border-radius: 20px;
+  }
+}
+.cr-handoff h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.cr-handoff p {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.cr-handoff .btn-lg {
+  width: 100%;
+  justify-content: center;
+}
+.cr-handoff-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--ok-soft);
+  color: var(--ok);
+}

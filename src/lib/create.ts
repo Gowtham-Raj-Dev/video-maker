@@ -41,6 +41,8 @@ export interface CreateSettings {
   badge: string;
   endCard: string;
   progressBar: boolean;
+  /** When the MP4 is ready: show it here, or send it straight to UTubeFlow to upload. */
+  afterMake: "show" | "utubeflow";
 }
 
 const SETTINGS_KEY = "videomaker.create.v1";
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: CreateSettings = {
   badge: "",
   endCard: "",
   progressBar: false,
+  afterMake: "show",
 };
 
 /** What a mode changes when it is picked: where captions sit, the music and the screen. */
