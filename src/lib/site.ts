@@ -34,7 +34,8 @@ export const NETWORK_LINKS: ReadonlyArray<{ label: string; href: string; title: 
   { label: "VOLTARC Arcade", href: "https://voltarc.codelove.in", title: "Play 3,000+ instant HTML5 & 3D browser games" },
   { label: "Satisfying Video Maker", href: "https://satisfying-video-maker.codelove.in", title: "Browser physics simulation & ASMR video studio" },
   { label: "ILoveConvert", href: "https://iloveconvert.codelove.in", title: "Free online file, image & developer converters" },
-  { label: "Webly", href: "https://webly.codelove.in", title: "Website analytics, deep SEO audit & automated problem fixes" },
+  { label: "Webly – Website Tools", href: "https://webly.codelove.in", title: "Free website tools: analytics, SEO audit & site checks" },
+  { label: "Minisites – Small Website", href: "https://minisites.codelove.in", title: "Free small website builder — your own site at minisites.codelove.in/yourname" },
 ];
 
 export const FAQ: ReadonlyArray<{ q: string; a: string }> = [
