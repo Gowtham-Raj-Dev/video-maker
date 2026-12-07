@@ -33,7 +33,7 @@ export const NETWORK_LINKS: ReadonlyArray<{ label: string; href: string; title: 
   { label: "Free Java Games", href: "https://javaplay.codelove.in", title: "Play old Java J2ME phone games" },
   { label: "VOLTARC Arcade", href: "https://voltarc.codelove.in", title: "Play 3,000+ instant HTML5 & 3D browser games" },
   { label: "Satisfying Video Maker", href: "https://satisfying-video-maker.codelove.in", title: "Browser physics simulation & ASMR video studio" },
-  { label: "ILoveConvert", href: "https://iloveconvert.codelove.in", title: "Free online file, image & developer converters" },
+  { label: "Toolkit – Free Online Tools", href: "https://toolkit.codelove.in", title: "Free online file, image & developer converters" },
   { label: "Webly – Website Tools", href: "https://webly.codelove.in", title: "Free website tools: analytics, SEO audit & site checks" },
   { label: "Minisites – Small Website", href: "https://minisites.codelove.in", title: "Free small website builder — your own site at minisites.codelove.in/yourname" },
   { label: "Noise Remover", href: "https://noiseremover.codelove.in", title: "Free AI noise remover & audio tools: clean voice, cut, join, convert" },
