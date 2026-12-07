@@ -37,6 +37,8 @@ export const NETWORK_LINKS: ReadonlyArray<{ label: string; href: string; title: 
   { label: "Webly – Website Tools", href: "https://webly.codelove.in", title: "Free website tools: analytics, SEO audit & site checks" },
   { label: "Minisites – Small Website", href: "https://minisites.codelove.in", title: "Free small website builder — your own site at minisites.codelove.in/yourname" },
   { label: "Noise Remover", href: "https://noiseremover.codelove.in", title: "Free AI noise remover & audio tools: clean voice, cut, join, convert" },
+  { label: "Audio to Text", href: "https://audiototext.codelove.in", title: "Free audio & video to text with timestamps: Tamil, Tanglish, English" },
+  { label: "Audio Translator", href: "https://audiotranslator.codelove.in", title: "Free Tamil audio & video to English text, subtitles and voice" },
 ];
 
 export const FAQ: ReadonlyArray<{ q: string; a: string }> = [
