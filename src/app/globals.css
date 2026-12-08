@@ -6190,3 +6190,16 @@ html.vm-embed {
 [data-ad-row] {
   padding-block: 12px;
 }
+/* /create/ "Your videos": the thumbnail stays inside its 170px box whatever the video's shape. */
+.cr-thumb {
+  overflow: hidden;
+}
+.cr-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}

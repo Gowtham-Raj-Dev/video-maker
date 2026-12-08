@@ -475,6 +475,11 @@ export function CreateStudio() {
           <OwnCharacterCard />
         </main>
       )}
+      {view === "home" && (
+        <div style={{ paddingBlock: "8px 24px" }}>
+          <AdRow />
+        </div>
+      )}
 
       {view === "result" && active && (
         <main className="cr-wrap cr-result">
@@ -555,10 +560,12 @@ export function CreateStudio() {
             </div>
           </div>
 
-          <div style={{ marginTop: 28 }}>
-            <AdRow />
-          </div>
         </main>
+      )}
+      {view === "result" && active && (
+        <div style={{ paddingBlock: "8px 32px" }}>
+          <AdRow />
+        </div>
       )}
 
       {modal && (
