@@ -19,6 +19,7 @@ import {
   type CreateSettings, type RenderProgress, type ScriptSource,
 } from "@/lib/create";
 import { SITE } from "@/lib/site";
+import { AdSlot } from "@/components/AdSlot";
 import { PopupBlockedError, isEmbeddedInUTubeFlow, linkToUTubeFlowParent, sendToUTubeFlow, sendToUTubeFlowParent, watchUTubeFlowLink } from "@/lib/utubeflow";
 import { CreateVideoModal, type CreateRequest } from "./CreateVideoModal";
 import { CastEditor, KeyConnect, LookControls } from "./parts";
@@ -410,6 +411,10 @@ export function CreateStudio() {
             <li><span>4</span><b>Download or post</b><small>MP4 + subtitles, YouTube title and tags, send to UTubeFlow.</small></li>
           </ol>
 
+          <div style={{ marginBlock: 12 }}>
+            <AdSlot kind="banner" size="responsive" />
+          </div>
+
           <section className="cr-videos">
             <div className="cr-videos-head">
               <h2>Your videos</h2>
@@ -547,6 +552,10 @@ export function CreateStudio() {
                 <Link className="btn btn-ghost" href={editorHref} onClick={() => setActiveProjectId(active.id)}>Need the timeline? Open the advanced editor <ArrowRight size={14} /></Link>
               </section>
             </div>
+          </div>
+
+          <div style={{ marginTop: 28 }}>
+            <AdSlot kind="banner" size="300x250" />
           </div>
         </main>
       )}

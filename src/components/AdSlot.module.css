@@ -1,0 +1,36 @@
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto;
+  max-width: 100%;
+}
+
+.native {
+  width: 100%;
+  align-items: stretch;
+}
+
+.label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtle);
+  text-align: center;
+}
+
+.box {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--surface-3);
+}
+
+.frame {
+  display: block;
+  border: 0;
+  max-width: 100%;
+  background: transparent;
+}

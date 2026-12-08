@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { AdSlot } from "@/components/AdSlot";
 import { Figure } from "@/components/Figure";
 import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { HeroProduct } from "@/components/HeroProduct";
@@ -160,6 +161,10 @@ export default function Home() {
           </div>
         </section>
 
+        <div className="wrap" style={{ paddingBlock: 8 }}>
+          <AdSlot kind="banner" size="responsive" />
+        </div>
+
         <section id="cast" className="section">
           <div className="wrap">
             <div className="section-head">
@@ -297,6 +302,10 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        <div className="wrap" style={{ maxWidth: 860, paddingBlock: 8 }}>
+          <AdSlot kind="native" />
+        </div>
 
         <section className="section" style={{ paddingTop: 24 }}>
           <div className="wrap">
