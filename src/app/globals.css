@@ -6124,3 +6124,59 @@ html.vm-embed {
     gap: 8px;
   }
 }
+/* Editor on phones, part 2: header stays on top, the player row and timeline bar fit a 360px screen. */
+@media (max-width: 1023px) {
+  .ed-top.cv-top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 54px;
+    min-height: 54px;
+  }
+  .ed-main {
+    top: 54px;
+  }
+}
+@media (max-width: 767px) {
+  .ed-transport {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    min-height: 52px;
+    padding: 6px 10px;
+  }
+  .ed-transport .tp-ctrls {
+    justify-content: flex-end;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ed-transport .tp-now {
+    display: none;
+  }
+  /* Free voice switch: icon only (orange when on), so the row fits. */
+  .ed-transport .cv-pill-btn {
+    font-size: 0;
+    gap: 0;
+    padding: 8px;
+    flex: none;
+  }
+  .ed-transport .cv-pill-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+  .cv-tl-bar {
+    padding: 5px 10px;
+  }
+  .cv-tl-bar-left {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cv-tl-tag {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cv-tl-bar-right {
+    flex: none;
+  }
+}

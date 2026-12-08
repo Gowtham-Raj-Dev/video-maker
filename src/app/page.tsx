@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AdSlot } from "@/components/AdSlot";
+import type { BannerSize } from "@/lib/adsterra";
 import { Figure } from "@/components/Figure";
 import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { HeroProduct } from "@/components/HeroProduct";
@@ -49,6 +50,15 @@ const faqJsonLd = {
   "@id": `${SITE.url}/#faq`,
   mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 };
+
+/** One ad between two sections of the home page (see components/AdSlot.tsx). */
+function AdRow({ size = "responsive", native = false }: { size?: BannerSize | "responsive"; native?: boolean }) {
+  return (
+    <div className="wrap" style={{ maxWidth: native ? 860 : undefined, paddingBlock: 8 }}>
+      {native ? <AdSlot kind="native" /> : <AdSlot kind="banner" size={size} />}
+    </div>
+  );
+}
 
 export default function Home() {
   return (
@@ -126,6 +136,8 @@ export default function Home() {
           </div>
         </section>
 
+        <AdRow />
+
         <section id="make" className="section">
           <div className="wrap">
             <div className="section-head">
@@ -161,9 +173,7 @@ export default function Home() {
           </div>
         </section>
 
-        <div className="wrap" style={{ paddingBlock: 8 }}>
-          <AdSlot kind="banner" size="responsive" />
-        </div>
+        <AdRow />
 
         <section id="cast" className="section">
           <div className="wrap">
@@ -194,6 +204,8 @@ export default function Home() {
           </div>
         </section>
 
+        <AdRow size="300x250" />
+
         <section id="utubeflow" className="section">
           <div className="wrap">
             <div className="section-head">
@@ -221,6 +233,8 @@ export default function Home() {
           </div>
         </section>
 
+        <AdRow />
+
         <section id="languages" className="section">
           <div className="wrap">
             <div className="section-head">
@@ -237,6 +251,8 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        <AdRow size="300x250" />
 
         <section id="how" className="section">
           <div className="wrap">
@@ -256,6 +272,8 @@ export default function Home() {
           </div>
         </section>
 
+        <AdRow />
+
         <section className="section">
           <div className="wrap">
             <div className="section-head">
@@ -273,6 +291,8 @@ export default function Home() {
           </div>
         </section>
 
+        <AdRow size="300x250" />
+
         <section className="section">
           <div className="wrap">
             <div className="privacy">
@@ -289,6 +309,8 @@ export default function Home() {
           </div>
         </section>
 
+        <AdRow />
+
         <section id="faq" className="section">
           <div className="wrap" style={{ maxWidth: 860 }}>
             <h2 className="section-title" style={{ marginBottom: 32 }}>Questions</h2>
@@ -303,9 +325,7 @@ export default function Home() {
           </div>
         </section>
 
-        <div className="wrap" style={{ maxWidth: 860, paddingBlock: 8 }}>
-          <AdSlot kind="native" />
-        </div>
+        <AdRow native />
 
         <section className="section" style={{ paddingTop: 24 }}>
           <div className="wrap">
