@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AdSlot, adsAllowed } from "@/components/AdSlot";
+import { AdNote } from "@/components/AdNote";
 import { ADSTERRA } from "@/lib/adsterra";
 import "./editor-ads.css";
 
@@ -24,6 +25,7 @@ export function EditorAds() {
   return (
     <>
       <aside className={`ed-ads ed-ads-side ${tall ? "ed-ads-narrow" : ""}`} aria-label="Advertisements">
+        <AdNote inEditor short />
         {tall ? (
           <>
             <AdSlot kind="banner" size="160x600" inEditor reserve />
@@ -41,6 +43,7 @@ export function EditorAds() {
         )}
       </aside>
       <aside className="ed-ads ed-ads-bottom" aria-label="Advertisement">
+        <AdNote inEditor short />
         <AdSlot kind="banner" size="300x250" inEditor reserve />
       </aside>
     </>

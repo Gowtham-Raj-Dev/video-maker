@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AdSlot } from "@/components/AdSlot";
+import { AdNote } from "@/components/AdNote";
 import styles from "./AdSlot.module.css";
 
 /**
@@ -23,10 +24,16 @@ export function AdRow({ kind = "boxes", max = 4 }: { kind?: "boxes" | "native"; 
   return (
     <div ref={ref} className={kind === "native" && !narrow ? `wrap ${styles.row}` : styles.rowWide} data-ad-row="">
       {kind === "native" && !narrow ? (
-        <AdSlot kind="native" />
+        <>
+          <AdNote />
+          <AdSlot kind="native" />
+        </>
       ) : (
-        <div className={styles.rowBoxes}>
-          {Array.from({ length: count }, (_, i) => <AdSlot key={i} kind="banner" size="300x250" />)}
+        <div className={styles.rowInner}>
+          {count > 0 && <AdNote short={narrow} />}
+          <div className={styles.rowBoxes}>
+            {Array.from({ length: count }, (_, i) => <AdSlot key={i} kind="banner" size="300x250" />)}
+          </div>
         </div>
       )}
     </div>
