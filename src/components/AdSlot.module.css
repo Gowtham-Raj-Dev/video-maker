@@ -47,4 +47,11 @@
 }
 .rowBoxes > * {
   margin: 0;
+}/* Box rows use the whole screen width, so four 300×250 fit on a laptop. */
+.rowWide {
+  width: 100%;
+  padding-inline: 16px;
+}
+.rowWide .rowBoxes {
+  gap: 16px;
 }

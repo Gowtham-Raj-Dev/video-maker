@@ -6,11 +6,11 @@ import styles from "./AdSlot.module.css";
 
 /**
  * A full-width row of ads between two page sections.
- * - "boxes": as many 300×250 banners as fit side by side (up to 3), so the row has no empty sides.
+ * - "boxes": as many 300×250 banners as fit side by side (up to 4), across the full screen width.
  * - "native": the native ad cards, which stretch across the row.
  * Each ad is its own AdSlot (sandboxed frame, lazy, folds away when empty).
  */
-export function AdRow({ kind = "boxes", max = 3 }: { kind?: "boxes" | "native"; max?: number }) {
+export function AdRow({ kind = "boxes", max = 4 }: { kind?: "boxes" | "native"; max?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   const [narrow, setNarrow] = useState(false);
@@ -18,10 +18,10 @@ export function AdRow({ kind = "boxes", max = 3 }: { kind?: "boxes" | "native"; 
     const w = ref.current?.clientWidth ?? window.innerWidth;
     // On phones the native cards stack into a very tall column, so a phone gets one 300×250 instead.
     setNarrow(w < 600);
-    setCount(Math.max(1, Math.min(max, Math.floor((w + 24) / (300 + 24)))));
+    setCount(Math.max(1, Math.min(max, Math.floor((w - 32 + 16) / (300 + 16)))));
   }, [max]);
   return (
-    <div ref={ref} className={`wrap ${styles.row}`} data-ad-row="">
+    <div ref={ref} className={kind === "native" && !narrow ? `wrap ${styles.row}` : styles.rowWide} data-ad-row="">
       {kind === "native" && !narrow ? (
         <AdSlot kind="native" />
       ) : (
