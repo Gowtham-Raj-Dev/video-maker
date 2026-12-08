@@ -14,7 +14,8 @@ import styles from "./AdSlot.module.css";
  * - If no ad comes back, the box folds away instead of leaving an empty space.
  * - Never shown in the editor, inside UTubeFlow (embed / any frame), or with ?ads=off.
  */
-type Props = ({ kind: "banner"; size: BannerSize | "responsive" } | { kind: "native" }) & { className?: string; inEditor?: boolean };
+/** reserve: hold the box from the first paint (also before JS runs) and keep it even when no ad comes back. */
+type Props = ({ kind: "banner"; size: BannerSize | "responsive" } | { kind: "native" }) & { className?: string; inEditor?: boolean; reserve?: boolean };
 
 const SIZES: Record<BannerSize, [number, number]> = { "300x250": [300, 250], "728x90": [728, 90], "320x50": [320, 50], "160x600": [160, 600] };
 const EMPTY_CHECK_MS = 15000;
@@ -75,11 +76,13 @@ export function AdSlot(props: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [allowed, setAllowed] = useState(false);
-  const [size, setSize] = useState<BannerSize | null>(null);
+  const [decided, setDecided] = useState(false);
+  const [size, setSize] = useState<BannerSize | null>(props.kind === "banner" && props.size !== "responsive" ? props.size : null);
   const [empty, setEmpty] = useState(false);
   const [nativeHeight, setNativeHeight] = useState(0);
 
   useEffect(() => {
+    setDecided(true);
     if (!adsAllowed(props.inEditor)) return;
     setAllowed(true);
     if (props.kind === "banner") {
@@ -100,7 +103,7 @@ export function AdSlot(props: Props) {
         const doc = frame?.contentDocument;
         if (!doc) return;
         const filled = Array.from(doc.querySelectorAll("iframe, img, a")).some((n) => (n as HTMLElement).getBoundingClientRect().height > 10);
-        if (!filled) setEmpty(true);
+        if (!filled && !props.reserve) setEmpty(true);
       } catch {
         /* cross-origin: an ad is in there */
       }
@@ -127,15 +130,15 @@ export function AdSlot(props: Props) {
       };
     }
     return () => window.clearTimeout(timer);
-  }, [near, props.kind]);
+  }, [near, props.kind, props.reserve]);
 
-  if (!allowed || empty) return null;
+  if (empty || (decided && !allowed) || (!decided && !props.reserve)) return null;
 
   const sandbox = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 
   if (props.kind === "native") {
     return (
-      <div ref={boxRef} className={`${styles.slot} ${styles.native} ${props.className ?? ""}`} style={{ minHeight: nativeHeight ? undefined : 120 }}>
+      <div ref={boxRef} className={`${styles.slot} ${styles.native} ${props.className ?? ""}`} style={{ minHeight: nativeHeight ? undefined : props.reserve ? 250 : 120 }}>
         <span className={styles.label}>Advertisement</span>
         {near && (
           <iframe
