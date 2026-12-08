@@ -1,21 +1,35 @@
-/* Editor ad column (components/EditorAds.tsx). Adds a 4th grid column only when the column is there. */
+/* Editor ads (components/EditorAds.tsx). A 4th grid column only when the side column is there. */
 @media (min-width: 1280px) {
-  .ed-body:has(> .ed-ads) {
+  .ed-body:has(> .ed-ads-side) {
     grid-template-columns: 76px minmax(320px, 390px) minmax(0, 1fr) 328px;
   }
-  .cv-body.cv-collapsed:has(> .ed-ads) {
+  .cv-body.cv-collapsed:has(> .ed-ads-side) {
     grid-template-columns: 76px minmax(0, 1fr) 328px;
+  }
+  /* 160×600 banner: a narrow column, so the stage keeps almost all its room. */
+  .ed-body:has(> .ed-ads-narrow) {
+    grid-template-columns: 76px minmax(320px, 390px) minmax(0, 1fr) 182px;
+  }
+  .cv-body.cv-collapsed:has(> .ed-ads-narrow) {
+    grid-template-columns: 76px minmax(0, 1fr) 182px;
   }
 }
 
 .ed-ads {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  align-items: center;
   min-height: 0;
-  overflow-y: auto;
-  padding: 14px 12px 20px;
-  border-left: 1px solid var(--line);
   background: var(--surface);
+}
+.ed-ads-side {
+  overflow-y: auto;
+  padding: 14px 10px 20px;
+  border-left: 1px solid var(--line);
   scrollbar-width: thin;
+}
+/* Phones: one box after the script panel, at the end of the page. */
+.ed-ads-bottom {
+  padding: 18px 12px 28px;
+  border-top: 1px solid var(--line);
 }

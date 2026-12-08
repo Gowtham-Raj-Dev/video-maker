@@ -6081,3 +6081,46 @@ html.vm-embed {
   background: var(--ok-soft);
   color: var(--ok);
 }
+
+/* Editor on phones: the page never gets wider than the screen. The root grid gets a shrinkable column
+   (it used to grow to the header's width, ~470px, which pushed the rail and panels off-screen), and the
+   header is tightened so its buttons fit a 360px phone. */
+.ed {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 1023px) {
+  .ed {
+    overflow-x: clip;
+  }
+  .ed-top.cv-top {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .ed-top .btn-sm {
+    flex: none;
+  }
+  .rail.cv-rail {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+@media (max-width: 480px) {
+  .ed-top .cv-hist {
+    display: none;
+  }
+  .ed-top .cv-export-btn {
+    padding-inline: 10px;
+  }
+}
+/* Home header on small phones: brand + theme + "Create video" fit; the Editor link lives in the page itself. */
+@media (max-width: 480px) {
+  .nav-actions .btn-ghost {
+    display: none;
+  }
+  .nav-actions {
+    gap: 8px;
+  }
+}

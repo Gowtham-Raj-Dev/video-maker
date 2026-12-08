@@ -16,7 +16,7 @@ import styles from "./AdSlot.module.css";
  */
 type Props = ({ kind: "banner"; size: BannerSize | "responsive" } | { kind: "native" }) & { className?: string; inEditor?: boolean };
 
-const SIZES: Record<BannerSize, [number, number]> = { "300x250": [300, 250], "728x90": [728, 90], "320x50": [320, 50] };
+const SIZES: Record<BannerSize, [number, number]> = { "300x250": [300, 250], "728x90": [728, 90], "320x50": [320, 50], "160x600": [160, 600] };
 const EMPTY_CHECK_MS = 15000;
 
 export function adsAllowed(inEditor = false) {
@@ -153,6 +153,7 @@ export function AdSlot(props: Props) {
   }
 
   if (!size) return <div ref={boxRef} className={styles.slot} />;
+  if (!ADSTERRA.banners[size]) return null;
   const [w, h] = SIZES[size];
   return (
     <div ref={boxRef} className={`${styles.slot} ${props.className ?? ""}`}>

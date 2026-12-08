@@ -15,6 +15,8 @@ export const ADSTERRA = {
     "300x250": "5aeca521985ee5bf3bc1bbf872099ee8", // unit 32729454
     "728x90": "224a1cbd0bcb00e08816d880765f0548", // unit 32729455
     "320x50": "f3ee5fb908a6c0121939d6851f42ae8f", // unit 32729456
+    /** Tall banner for the editor's narrow side column. Empty until the unit is made in Adsterra. */
+    "160x600": "",
   },
   bannerHost: "https://bauval.org/22/",
   /** Native Banner, unit 32729453. */
