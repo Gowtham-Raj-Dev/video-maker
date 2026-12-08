@@ -6180,3 +6180,13 @@ html.vm-embed {
     flex: none;
   }
 }
+/* Ad rows between home sections (components/AdRow.tsx): no big empty gaps around them. */
+.section:has(+ [data-ad-row]) {
+  padding-bottom: 36px;
+}
+[data-ad-row] + .section {
+  padding-top: 36px;
+}
+[data-ad-row] {
+  padding-block: 12px;
+}

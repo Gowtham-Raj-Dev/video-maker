@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AdRow } from "@/components/AdRow";
 import { AdSlot } from "@/components/AdSlot";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -50,8 +51,8 @@ export default function CommunityPage() {
           accent="#ff5b24"
           accentInk="#ffffff"
         />
-        <div className="wrap" style={{ paddingTop: 28 }}>
-          <AdSlot kind="banner" size="300x250" />
+        <div style={{ paddingTop: 28 }}>
+          <AdRow />
         </div>
       </main>
       <SiteFooter />

@@ -34,3 +34,17 @@
   max-width: 100%;
   background: transparent;
 }
+
+/* AdRow: a full-width row between page sections. */
+.row {
+  padding-block: 4px;
+}
+.rowBoxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+}
+.rowBoxes > * {
+  margin: 0;
+}

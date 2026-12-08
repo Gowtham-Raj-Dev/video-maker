@@ -1,7 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { AdSlot } from "@/components/AdSlot";
-import type { BannerSize } from "@/lib/adsterra";
+import { AdRow } from "@/components/AdRow";
 import { Figure } from "@/components/Figure";
 import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { HeroProduct } from "@/components/HeroProduct";
@@ -51,14 +50,6 @@ const faqJsonLd = {
   mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 };
 
-/** One ad between two sections of the home page (see components/AdSlot.tsx). */
-function AdRow({ size = "responsive", native = false }: { size?: BannerSize | "responsive"; native?: boolean }) {
-  return (
-    <div className="wrap" style={{ maxWidth: native ? 860 : undefined, paddingBlock: 8 }}>
-      {native ? <AdSlot kind="native" /> : <AdSlot kind="banner" size={size} />}
-    </div>
-  );
-}
 
 export default function Home() {
   return (
@@ -204,7 +195,7 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow size="300x250" />
+        <AdRow kind="native" />
 
         <section id="utubeflow" className="section">
           <div className="wrap">
@@ -252,7 +243,7 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow size="300x250" />
+        <AdRow kind="native" />
 
         <section id="how" className="section">
           <div className="wrap">
@@ -291,7 +282,7 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow size="300x250" />
+        <AdRow kind="native" />
 
         <section className="section">
           <div className="wrap">
@@ -325,7 +316,7 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow native />
+        <AdRow />
 
         <section className="section" style={{ paddingTop: 24 }}>
           <div className="wrap">

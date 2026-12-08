@@ -19,6 +19,7 @@ import {
   type CreateSettings, type RenderProgress, type ScriptSource,
 } from "@/lib/create";
 import { SITE } from "@/lib/site";
+import { AdRow } from "@/components/AdRow";
 import { AdSlot } from "@/components/AdSlot";
 import { PopupBlockedError, isEmbeddedInUTubeFlow, linkToUTubeFlowParent, sendToUTubeFlow, sendToUTubeFlowParent, watchUTubeFlowLink } from "@/lib/utubeflow";
 import { CreateVideoModal, type CreateRequest } from "./CreateVideoModal";
@@ -555,7 +556,7 @@ export function CreateStudio() {
           </div>
 
           <div style={{ marginTop: 28 }}>
-            <AdSlot kind="banner" size="300x250" />
+            <AdRow />
           </div>
         </main>
       )}
