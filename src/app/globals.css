@@ -5977,6 +5977,39 @@ html.vm-embed {
 .cr-home .own-card {
   margin-top: 40px;
 }
+/* "Get new feature updates" email popup (30 s after a page opens, never in the same visit as the one above) */
+.upd .ocp-body {
+  padding-top: 26px;
+}
+.upd-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--accent-strong);
+}
+.upd-form {
+  display: grid;
+  gap: 8px;
+}
+.upd-form .field {
+  width: 100%;
+}
+.upd-form .btn {
+  width: 100%;
+  justify-content: center;
+}
+.upd-error {
+  color: #d23b1d;
+  font-size: 13px;
+}
+.upd-note {
+  color: var(--subtle);
+  font-size: 12.5px;
+  text-align: center;
+}
 /* "When the MP4 is ready" box and the one-tap UTubeFlow handoff */
 .cr-flow-box {
   display: flex;

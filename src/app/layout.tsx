@@ -7,6 +7,7 @@ import { Analytics } from "@/components/Analytics";
 import AdSenseScript from "@/components/AdSenseScript";
 import { OwnCharacterPopup } from "@/components/OwnCharacter";
 import RouteScrollReset from "@/components/RouteScrollReset";
+import { UpdatesEmailPopup } from "@/components/UpdatesEmail";
 import { ADSENSE_CLIENT } from "@/lib/adsense";
 import { SITE } from "@/lib/site";
 
@@ -128,6 +129,7 @@ gtag('config', 'G-E7XZ96YCVC');`,
         <RouteScrollReset />
         {children}
         <OwnCharacterPopup />
+        <UpdatesEmailPopup />
         <Analytics />
         {ADSENSE_CLIENT ? <AdSenseScript client={ADSENSE_CLIENT} /> : null}
       </body>
