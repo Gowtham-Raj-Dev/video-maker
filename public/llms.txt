@@ -4,6 +4,7 @@
 
 ## Pages
 - [Video Maker home](https://videomaker.codelove.in/): What it does, the cast, languages, how it works, FAQ.
+- [Make a Video (AI Studio)](https://videomaker.codelove.in/create/): Write or paste an idea, choose language/ratio/format, and generate your cartoon video.
 - [Video Maker editor](https://videomaker.codelove.in/editor/): The free online editor — script, cast & voices, scene, captions, audio, export.
 
 ## Key facts
