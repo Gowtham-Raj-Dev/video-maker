@@ -50,7 +50,7 @@ export function OwnCharacterPopup() {
     }
     let timer = 0;
     const tryOpen = () => {
-      const busy = window.location.pathname.startsWith("/editor") || document.querySelector('[aria-modal="true"]');
+      const busy = window.location.pathname.startsWith("/editor") || document.querySelector('[aria-modal="true"], .cr-make-page');
       if (busy) {
         timer = window.setTimeout(tryOpen, 4000);
         return;

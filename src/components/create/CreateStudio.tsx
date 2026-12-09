@@ -20,7 +20,6 @@ import {
 } from "@/lib/create";
 import { SITE } from "@/lib/site";
 import { AdRow } from "@/components/AdRow";
-import { AdSlot } from "@/components/AdSlot";
 import { PopupBlockedError, isEmbeddedInUTubeFlow, linkToUTubeFlowParent, sendToUTubeFlow, sendToUTubeFlowParent, watchUTubeFlowLink } from "@/lib/utubeflow";
 import { CreateVideoModal, type CreateRequest } from "./CreateVideoModal";
 import { CastEditor, KeyConnect, LookControls } from "./parts";
@@ -90,7 +89,7 @@ function QuickChanges({ item, keysText, onKeysChange, busy, onApply }: { item: S
 export function CreateStudio() {
   const [list, setList] = useState<SavedVideoProject[]>([]);
   const [ready, setReady] = useState(false);
-  const [view, setView] = useState<"home" | "result">("home");
+  const [view, setView] = useState<"home" | "make" | "result">("home");
   const [activeId, setActiveId] = useState("");
   const [shown, setShown] = useState<Shown | null>(null);
   const [keysText, setKeysText] = useState("");
@@ -121,12 +120,14 @@ export function CreateStudio() {
   }, []);
 
   const openResult = useCallback(async (id: string) => {
+    setModal(null);
     setActiveId(id);
     setView("result");
     setMeta(loadMeta(id));
     setFlow({ state: "idle", text: "" });
     setActiveProjectId(id);
     const url = new URL(window.location.href);
+    url.searchParams.delete("make");
     url.searchParams.set("id", id);
     window.history.replaceState(null, "", url);
     window.scrollTo({ top: 0 });
@@ -140,11 +141,14 @@ export function CreateStudio() {
   }, [showVideo]);
 
   const goHome = () => {
+    setModal(null);
     setView("home");
     setError("");
     const url = new URL(window.location.href);
     url.searchParams.delete("id");
+    url.searchParams.delete("make");
     window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0 });
   };
 
   useEffect(() => {
@@ -152,8 +156,14 @@ export function CreateStudio() {
     setList(all);
     setKeysText(loadKeys());
     setReady(true);
-    const id = new URLSearchParams(window.location.search).get("id");
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
     if (id && all.some((p) => p.id === id)) void openResult(id);
+    else if (params.get("make") === "1") {
+      nonce.current += 1;
+      setModal({ nonce: nonce.current, topic: "", mode: "characters" });
+      setView("make");
+    }
   }, [openResult]);
 
   useEffect(() => {
@@ -175,6 +185,12 @@ export function CreateStudio() {
     nonce.current += 1;
     setError("");
     setModal({ nonce: nonce.current, topic, mode, source });
+    setView("make");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("id");
+    url.searchParams.set("make", "1");
+    window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0 });
   };
 
   async function make(project: Project, settings: CreateSettings, existingId?: string, autoSend = false) {
@@ -412,8 +428,8 @@ export function CreateStudio() {
             <li><span>4</span><b>Download or post</b><small>MP4 + subtitles, YouTube title and tags, send to UTubeFlow.</small></li>
           </ol>
 
-          <div style={{ marginBlock: 12 }}>
-            <AdSlot kind="banner" size="responsive" />
+          <div style={{ marginBlock: 16 }}>
+            <AdRow max={4} />
           </div>
 
           <section className="cr-videos">
@@ -472,12 +488,16 @@ export function CreateStudio() {
             )}
           </section>
 
+          <div style={{ marginBlock: 16 }}>
+            <AdRow kind="native" max={4} />
+          </div>
+
           <OwnCharacterCard />
         </main>
       )}
       {view === "home" && (
         <div style={{ paddingBlock: "8px 24px" }}>
-          <AdRow />
+          <AdRow max={4} />
         </div>
       )}
 
@@ -564,22 +584,34 @@ export function CreateStudio() {
       )}
       {view === "result" && active && (
         <div style={{ paddingBlock: "8px 32px" }}>
-          <AdRow />
+          <AdRow max={4} mobileCount={6} />
         </div>
       )}
 
-      {modal && (
-        <CreateVideoModal
-          key={modal.nonce}
-          initialTopic={modal.topic}
-          initialMode={modal.mode}
-          initialSource={modal.source}
-          keysText={keysText}
-          onKeysChange={setKeys}
-          onClose={() => setModal(null)}
-          onCreate={onCreate}
-          embedded={embedded}
-        />
+      {view === "make" && modal && (
+        <>
+          <main className="cr-wrap cr-make-wrap">
+            <nav className="cr-crumbs" aria-label="Breadcrumb">
+              <button type="button" onClick={goHome}>Your videos</button>
+              <ChevronRight size={14} />
+              <span>Make a video</span>
+            </nav>
+            <CreateVideoModal
+              key={modal.nonce}
+              initialTopic={modal.topic}
+              initialMode={modal.mode}
+              initialSource={modal.source}
+              keysText={keysText}
+              onKeysChange={setKeys}
+              onClose={goHome}
+              onCreate={onCreate}
+              embedded={embedded}
+            />
+          </main>
+          <div style={{ paddingBlock: "8px 32px" }}>
+            <AdRow max={4} mobileCount={6} />
+          </div>
+        </>
       )}
 
       {job && (
@@ -613,7 +645,7 @@ export function CreateStudio() {
         </div>
       )}
 
-      {!embedded && view === "home" && (
+      {!embedded && (view === "home" || view === "make") && (
         <footer className="cr-foot">
           <span>{SITE.name} by CodeLove · your videos and key stay on this device</span>
           <a href="https://utubeflow.codelove.in" target="_blank" rel="noopener noreferrer">Schedule on YouTube with UTubeFlow <ExternalLink size={12} /></a>

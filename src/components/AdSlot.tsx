@@ -15,7 +15,7 @@ import styles from "./AdSlot.module.css";
  * - Never shown in the editor, inside UTubeFlow (embed / any frame), or with ?ads=off.
  */
 /** reserve: hold the box from the first paint (also before JS runs) and keep it even when no ad comes back. */
-type Props = ({ kind: "banner"; size: BannerSize | "responsive" } | { kind: "native" }) & { className?: string; inEditor?: boolean; reserve?: boolean };
+type Props = ({ kind: "banner"; size: BannerSize | "responsive" } | { kind: "native" }) & { className?: string; inEditor?: boolean; reserve?: boolean; hideLabel?: boolean };
 
 const SIZES: Record<BannerSize, [number, number]> = { "300x250": [300, 250], "728x90": [728, 90], "320x50": [320, 50], "160x600": [160, 600] };
 const EMPTY_CHECK_MS = 15000;
@@ -139,7 +139,7 @@ export function AdSlot(props: Props) {
   if (props.kind === "native") {
     return (
       <div ref={boxRef} className={`${styles.slot} ${styles.native} ${props.className ?? ""}`} style={{ minHeight: nativeHeight ? undefined : props.reserve ? 250 : 120 }}>
-        <span className={styles.label}>Advertisement</span>
+        {!props.hideLabel && <span className={styles.label}>Advertisement</span>}
         {near && (
           <iframe
             ref={frameRef}
@@ -159,8 +159,8 @@ export function AdSlot(props: Props) {
   if (!ADSTERRA.banners[size]) return null;
   const [w, h] = SIZES[size];
   return (
-    <div ref={boxRef} className={`${styles.slot} ${props.className ?? ""}`}>
-      <span className={styles.label}>Advertisement</span>
+    <div ref={boxRef} className={`${styles.slot} ${size === "320x50" ? styles.slotCompact : ""} ${props.className ?? ""}`}>
+      {!props.hideLabel && <span className={styles.label}>Advertisement</span>}
       <div className={styles.box} style={{ width: w, height: h }}>
         {near && (
           <iframe

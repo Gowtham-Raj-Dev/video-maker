@@ -36,6 +36,7 @@
 @media (max-width: 1023px) {
   .ed-ads-bottom {
     display: flex;
+    gap: 8px;
     padding: 18px 12px 28px;
     border-top: 1px solid var(--line);
   }

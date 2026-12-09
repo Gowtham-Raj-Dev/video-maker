@@ -1,10 +1,9 @@
 "use client";
 
-import {
-  ArrowLeft, Captions, Check, ChevronDown, Clapperboard, Copy, ExternalLink, LayoutTemplate, Loader2, PenLine, RefreshCw, Sparkles, Square, Upload, Wand2, X,
-} from "lucide-react";
+import { ArrowLeft, Captions, Check, ChevronDown, Clapperboard, Copy, ExternalLink, LayoutTemplate, Loader2, PenLine, RefreshCw, Sparkles, Square, Upload, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { AdNote } from "@/components/AdNote";
+import { AdSlot, adsAllowed } from "@/components/AdSlot";
 import { Avatar } from "@/components/Avatar";
 import { Select, type Option } from "@/components/Select";
 import { BACKGROUNDS } from "@/engine/backgrounds";
@@ -91,11 +90,16 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
+  const [showSideAds, setShowSideAds] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const keyRef = useRef<HTMLDivElement>(null);
   const topicRef = useRef<HTMLTextAreaElement>(null);
-  const mainRef = useRef<HTMLDivElement>(null);
-  useEffect(() => mainRef.current?.scrollTo({ top: 0 }), [stage]);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [stage]);
+  useEffect(() => {
+    setShowSideAds(adsAllowed());
+  }, []);
   const keys = splitKeys(keysText);
   const characters = s.mode === "characters";
   const language = LANGUAGES.find((l) => l.id === s.language) ?? LANGUAGES[0];
@@ -124,26 +128,13 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
     abortRef.current?.abort();
     onClose();
   };
-  const closeRef = useRef(close);
-  closeRef.current = close;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (modeMenu) setModeMenu(false);
-      else closeRef.current();
+      if (e.key === "Escape" && modeMenu) setModeMenu(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [modeMenu]);
-
-  // The page behind stays still while the popup is open.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
 
   const setMode = (mode: VideoMode) => {
     setS((prev) => settingsForMode(prev, mode));
@@ -507,93 +498,98 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
       </>
     );
 
-  return createPortal(
-    <div className="cr-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && stage === "setup" && !writing) close(); }}>
-      <div className="cr-modal" role="dialog" aria-modal="true" aria-label="Create a video">
-        <header className="cr-modal-head">
-          <span className="cr-badge"><Sparkles size={12} /> Video Maker</span>
-          <div className="cr-mode">
-            <button type="button" className="cr-mode-btn" aria-expanded={modeMenu} onClick={() => setModeMenu((v) => !v)} disabled={stage === "review"}>
-              <ModeIcon size={17} /> {MODES[s.mode].title} {stage === "setup" && <ChevronDown size={15} />}
-            </button>
-            {modeMenu && (
-              <div className="cr-mode-menu" role="menu">
-                {(Object.keys(MODES) as VideoMode[]).map((m) => {
-                  const M = MODES[m];
-                  return (
-                    <button key={m} type="button" role="menuitemradio" aria-checked={s.mode === m} onClick={() => setMode(m)}>
-                      <M.icon size={17} />
-                      <span><b>{M.title}</b><small>{M.hint}</small></span>
-                      {s.mode === m && <Check size={15} />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={close} aria-label="Close"><X size={18} /></button>
-        </header>
-
-        <div className="cr-stepper" aria-label="Steps">
-          <span data-on={stage === "setup"} data-done={stage === "review"}>1 · Script &amp; settings</span>
-          <i />
-          <span data-on={stage === "review"}>2 · Check &amp; generate</span>
-          <i />
-          <span>3 · Your MP4</span>
-        </div>
-
-        <div className="cr-modal-body">
-          <aside className="cr-modal-side">
-            <LivePreview
-              key={stage}
-              project={stage === "review" ? reviewProject : setupProject}
-              fonts={fonts}
-              tag={stage === "review" ? "Preview · free voice (MP4 uses AI voice)" : source === "gemini" || source === "paste" ? "Sample · your script comes next" : "Preview · free browser voice"}
-            />
-          </aside>
-          <div className="cr-modal-main" ref={mainRef}>
-            {errorNote}
-            {writing && (
-              <div className="cr-live" aria-live="polite">
-                <div className="cr-live-head">
-                  <Loader2 size={14} className="spin" /> {writing === "fix" ? `Putting every line in ${language.name}…` : "Gemini is writing your script…"}
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => abortRef.current?.abort()}><Square size={12} /> Stop</button>
-                </div>
-                {live && <pre>{live}</pre>}
-              </div>
-            )}
-            {body}
-          </div>
-        </div>
-
-        <footer className="cr-modal-foot">
-          {stage === "setup" ? (
-            <>
-              <span className="cr-foot-note">{keys.length ? "Gemini connected" : source === "gemini" ? "Connect Gemini to write with AI" : "Nothing is spent until you generate"}</span>
-              <div className="cr-foot-actions">
-                <button type="button" className="btn" onClick={close}>Cancel</button>
-                <button type="button" className="btn btn-primary" onClick={next} disabled={Boolean(writing)}>
-                  {writing ? <Loader2 size={15} className="spin" /> : source === "gemini" ? <Sparkles size={15} /> : null}
-                  {source === "gemini" ? "Write the script" : "Next: check the script"}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn btn-ghost" onClick={() => { setStage("setup"); setError(""); }} disabled={Boolean(writing)}><ArrowLeft size={15} /> Back</button>
-              <div className="cr-foot-actions">
-                {source === "gemini" && (
-                  <button type="button" className="btn" onClick={() => void writeWithGemini()} disabled={Boolean(writing)}><RefreshCw size={14} /> Write again</button>
-                )}
-                <button type="button" className="btn btn-accent" onClick={generate} disabled={Boolean(writing) || !draftLines.length}>
-                  <Sparkles size={15} /> {s.afterMake === "utubeflow" ? (embedded ? "Generate & add to Ready to Post" : "Generate & upload") : "Generate video"}
-                </button>
-              </div>
-            </>
+  return (
+    <section className="cr-make-page" aria-label="Create a video">
+      <header className="cr-make-head">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={close}><ArrowLeft size={15} /> Back</button>
+        <div className="cr-mode">
+          <button type="button" className="cr-mode-btn" aria-expanded={modeMenu} onClick={() => setModeMenu((v) => !v)} disabled={stage === "review"}>
+            <ModeIcon size={17} /> {MODES[s.mode].title} {stage === "setup" && <ChevronDown size={15} />}
+          </button>
+          {modeMenu && (
+            <div className="cr-mode-menu" role="menu">
+              {(Object.keys(MODES) as VideoMode[]).map((m) => {
+                const M = MODES[m];
+                return (
+                  <button key={m} type="button" role="menuitemradio" aria-checked={s.mode === m} onClick={() => setMode(m)}>
+                    <M.icon size={17} />
+                    <span><b>{M.title}</b><small>{M.hint}</small></span>
+                    {s.mode === m && <Check size={15} />}
+                  </button>
+                );
+              })}
+            </div>
           )}
-        </footer>
+        </div>
+        <span className="cr-badge"><Sparkles size={12} /> Video Maker</span>
+      </header>
+
+      <div className="cr-stepper cr-make-stepper" aria-label="Steps">
+        <span data-on={stage === "setup"} data-done={stage === "review"}>1 · Script &amp; settings</span>
+        <i />
+        <span data-on={stage === "review"}>2 · Check &amp; generate</span>
+        <i />
+        <span>3 · Your MP4</span>
       </div>
-    </div>,
-    document.body,
+
+      <div className="cr-make-grid">
+        <aside className="cr-make-side">
+          <LivePreview
+            key={stage}
+            project={stage === "review" ? reviewProject : setupProject}
+            fonts={fonts}
+            tag={stage === "review" ? "Preview · free voice (MP4 uses AI voice)" : source === "gemini" || source === "paste" ? "Sample · your script comes next" : "Preview · free browser voice"}
+          />
+          {showSideAds && (
+            <div className="cr-make-side-ads" aria-label="Advertisements">
+              <AdNote short />
+              <AdSlot kind="banner" size="300x250" />
+              <AdSlot kind="banner" size="300x250" />
+            </div>
+          )}
+        </aside>
+
+        <div className="cr-make-main">
+          {errorNote}
+          {writing && (
+            <div className="cr-live" aria-live="polite">
+              <div className="cr-live-head">
+                <Loader2 size={14} className="spin" /> {writing === "fix" ? `Putting every line in ${language.name}…` : "Gemini is writing your script…"}
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => abortRef.current?.abort()}><Square size={12} /> Stop</button>
+              </div>
+              {live && <pre>{live}</pre>}
+            </div>
+          )}
+          {body}
+
+          <footer className="cr-make-foot">
+            {stage === "setup" ? (
+              <>
+                <span className="cr-foot-note">{keys.length ? "Gemini connected" : source === "gemini" ? "Connect Gemini to write with AI" : "Nothing is spent until you generate"}</span>
+                <div className="cr-foot-actions">
+                  <button type="button" className="btn" onClick={close}>Cancel</button>
+                  <button type="button" className="btn btn-primary" onClick={next} disabled={Boolean(writing)}>
+                    {writing ? <Loader2 size={15} className="spin" /> : source === "gemini" ? <Sparkles size={15} /> : null}
+                    {source === "gemini" ? "Write the script" : "Next: check the script"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-ghost" onClick={() => { setStage("setup"); setError(""); }} disabled={Boolean(writing)}><ArrowLeft size={15} /> Back</button>
+                <div className="cr-foot-actions">
+                  {source === "gemini" && (
+                    <button type="button" className="btn" onClick={() => void writeWithGemini()} disabled={Boolean(writing)}><RefreshCw size={14} /> Write again</button>
+                  )}
+                  <button type="button" className="btn btn-accent" onClick={generate} disabled={Boolean(writing) || !draftLines.length}>
+                    <Sparkles size={15} /> {s.afterMake === "utubeflow" ? (embedded ? "Generate & add to Ready to Post" : "Generate & upload") : "Generate video"}
+                  </button>
+                </div>
+              </>
+            )}
+          </footer>
+        </div>
+      </div>
+    </section>
   );
 }

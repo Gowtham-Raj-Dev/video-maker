@@ -42,9 +42,11 @@ export function EditorAds() {
           </>
         )}
       </aside>
-      <aside className="ed-ads ed-ads-bottom" aria-label="Advertisement">
+      <aside className="ed-ads ed-ads-bottom" aria-label="Advertisements">
         <AdNote inEditor short />
-        <AdSlot kind="banner" size="300x250" inEditor reserve />
+        <AdSlot kind="banner" size="320x50" inEditor reserve />
+        <AdSlot kind="banner" size="320x50" inEditor reserve hideLabel />
+        <AdSlot kind="banner" size="320x50" inEditor reserve hideLabel />
       </aside>
     </>
   );

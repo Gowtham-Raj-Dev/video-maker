@@ -27,6 +27,12 @@
   border-radius: 6px;
   background: var(--surface-3);
 }
+.slotCompact {
+  width: 100%;
+}
+.slotCompact .box {
+  width: min(320px, 100%) !important;
+}
 
 .frame {
   display: block;
@@ -47,7 +53,19 @@
 }
 .rowBoxes > * {
   margin: 0;
-}/* Box rows use the whole screen width, so four 300×250 fit on a laptop. */
+}
+/* Mobile compact stack of small 320x50 banners: less vertical height, more ads. */
+.rowMobileStack {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.rowMobileLabel {
+  display: block;
+  margin-bottom: 6px;
+}
+/* Box rows use the whole screen width, so four 300×250 fit on a laptop. */
 .rowWide {
   width: 100%;
   padding-inline: 16px;
