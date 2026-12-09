@@ -1,9 +1,8 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AdRow } from "@/components/AdRow";
-import { AdSlot } from "@/components/AdSlot";
 import { Figure } from "@/components/Figure";
-import { HeroSideAds } from "@/components/HeroSideAds";
+import { HeroBelowAd, HeroSideAds } from "@/components/HeroSideAds";
 import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { HeroProduct } from "@/components/HeroProduct";
 import { Logo } from "@/components/Logo";
@@ -102,7 +101,7 @@ export default function Home() {
             <HeroSideAds side="right" />
           </div>
           <div className="wrap hero-below-ad">
-            <AdSlot kind="banner" size="responsive" />
+            <HeroBelowAd />
           </div>
         </section>
 
