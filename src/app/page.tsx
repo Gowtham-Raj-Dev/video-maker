@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AdRow } from "@/components/AdRow";
+import { CastAdTile } from "@/components/CastGridAds";
 import { Figure } from "@/components/Figure";
 import { HeroBelowAd, HeroSideAds } from "@/components/HeroSideAds";
 import { OwnCharacterCard } from "@/components/OwnCharacter";
@@ -182,23 +183,56 @@ export default function Home() {
                 {CHARACTERS.length} characters in two drawing styles, each with a voice of their own (from {VOICES.length}). Write any name in your script and someone steps in — recast them any time. New faces are added regularly.
               </p>
             </div>
-            {STYLES.map((style) => (
-              <div key={style.id} className="cast-group">
-                <div className="cast-group-head">
-                  <h3>{style.name}</h3>
-                  <p>{style.blurb} · {CHARACTERS.filter((c) => c.style === style.id).length} characters</p>
+            {STYLES.map((style) => {
+              const groupChars = CHARACTERS.filter((c) => c.style === style.id);
+              const chunks: Array<typeof groupChars> = [];
+              for (let i = 0; i < groupChars.length; i += 4) chunks.push(groupChars.slice(i, i + 4));
+              return (
+                <div key={style.id} className="cast-group">
+                  <div className="cast-group-head">
+                    <h3>{style.name}</h3>
+                    <p>{style.blurb} · {groupChars.length} characters</p>
+                  </div>
+                  <div className="cast-grid">
+                    {chunks.map((chunk, ci) => {
+                      const charsEl = chunk.map((c) => (
+                        <div key={c.id} className="cast-tile">
+                          <Figure id={c.id} height={140} />
+                          <strong>{c.name}</strong>
+                          <span>{c.blurb}</span>
+                        </div>
+                      ));
+                      if (chunk.length < 4) {
+                        return (
+                          <div key={`tail-${ci}`} className="cast-cell-group">
+                            {charsEl}
+                            {Array.from({ length: 3 }, (_, i) => (
+                              <CastAdTile key={`end-${style.id}-${i}`} span={2} variant={i} />
+                            ))}
+                          </div>
+                        );
+                      }
+                      const adEl = <CastAdTile key={`ad-${style.id}-${ci}`} span={4} variant={ci} />;
+                      return (
+                        <div key={`row-${ci}`} className="cast-cell-group">
+                          {ci % 2 === 1 ? (
+                            <>
+                              {adEl}
+                              {charsEl}
+                            </>
+                          ) : (
+                            <>
+                              {charsEl}
+                              {adEl}
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="cast-grid">
-                  {CHARACTERS.filter((c) => c.style === style.id).map((c) => (
-                    <div key={c.id} className="cast-tile">
-                      <Figure id={c.id} height={140} />
-                      <strong>{c.name}</strong>
-                      <span>{c.blurb}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+              );
+            })}
             <OwnCharacterCard />
           </div>
         </section>
