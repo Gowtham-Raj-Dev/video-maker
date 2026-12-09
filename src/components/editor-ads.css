@@ -11,17 +11,17 @@
 @media (min-width: 1280px) {
   .ed-ads-side {
     display: flex;
-    gap: 16px;
+    gap: 8px;
     overflow-y: auto;
-    padding: 14px 10px 20px;
+    padding: 12px 10px 20px;
     border-left: 1px solid var(--line);
     scrollbar-width: thin;
   }
   .ed-body:has(> .ed-ads-side) {
-    grid-template-columns: 76px minmax(320px, 390px) minmax(0, 1fr) 328px;
+    grid-template-columns: 76px minmax(310px, 380px) minmax(0, 1fr) 342px;
   }
   .cv-body.cv-collapsed:has(> .ed-ads-side) {
-    grid-template-columns: 76px minmax(0, 1fr) 328px;
+    grid-template-columns: 76px minmax(0, 1fr) 342px;
   }
   /* 160×600 banners: a narrow column, so the stage keeps almost all its room. */
   .ed-body:has(> .ed-ads-narrow) {

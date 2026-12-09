@@ -928,9 +928,62 @@ input[type="range"] {
   font-size: 13px;
   color: var(--subtle);
 }
+.hero-stage {
+  width: 100%;
+  max-width: 1840px;
+  margin: 0 auto;
+}
+.hero-side-ads {
+  display: none;
+}
 .hero-shot {
   margin-top: 56px;
-  padding-bottom: 72px;
+  padding-bottom: 24px;
+}
+.hero-below-ad {
+  padding-bottom: 28px;
+}
+@media (min-width: 1280px) {
+  .hero-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 920px) minmax(0, 1fr);
+    align-items: end;
+    gap: 14px;
+    padding: 0 14px;
+  }
+  .hero-stage .hero-shot {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .hero-side-ads {
+    display: flex;
+    justify-content: center;
+    padding-bottom: 28px;
+    min-width: 0;
+  }
+  .hero-side-stack {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .hero-side-item {
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .hero-side-scale {
+    transform-origin: top left;
+  }
+}
+@media (min-width: 1440px) {
+  .hero-stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1020px) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1760px) {
+  .hero-stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1120px) minmax(0, 1fr);
+  }
 }
 
 /* The product window in the hero. */
@@ -4967,7 +5020,7 @@ html.vm-embed {
 }
 @media (min-width: 860px) {
   .cr-make-grid {
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: 352px minmax(0, 1fr);
   }
 }
 .cr-make-side {
@@ -5000,7 +5053,7 @@ html.vm-embed {
 @media (min-width: 860px) {
   .cr-make-side-ads {
     display: grid;
-    gap: 14px;
+    gap: 8px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
   }

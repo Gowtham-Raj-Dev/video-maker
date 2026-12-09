@@ -1,7 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AdRow } from "@/components/AdRow";
+import { AdSlot } from "@/components/AdSlot";
 import { Figure } from "@/components/Figure";
+import { HeroSideAds } from "@/components/HeroSideAds";
 import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { HeroProduct } from "@/components/HeroProduct";
 import { Logo } from "@/components/Logo";
@@ -92,8 +94,15 @@ export default function Home() {
             </div>
             <p className="hero-meta">No sign-up · No watermark · Runs in your browser with your own Gemini API key</p>
           </div>
-          <div className="wrap hero-shot">
-            <HeroProduct />
+          <div className="hero-stage">
+            <HeroSideAds side="left" />
+            <div className="wrap hero-shot">
+              <HeroProduct />
+            </div>
+            <HeroSideAds side="right" />
+          </div>
+          <div className="wrap hero-below-ad">
+            <AdSlot kind="banner" size="responsive" />
           </div>
         </section>
 

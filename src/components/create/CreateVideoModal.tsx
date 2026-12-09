@@ -543,8 +543,10 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
           {showSideAds && (
             <div className="cr-make-side-ads" aria-label="Advertisements">
               <AdNote short />
-              <AdSlot kind="banner" size="300x250" />
-              <AdSlot kind="banner" size="300x250" />
+              <AdSlot kind="banner" size="320x50" />
+              <AdSlot kind="banner" size="320x50" hideLabel />
+              <AdSlot kind="banner" size="320x50" hideLabel />
+              <AdSlot kind="banner" size="320x50" hideLabel />
             </div>
           )}
         </aside>

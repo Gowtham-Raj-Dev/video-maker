@@ -34,17 +34,17 @@ export function EditorAds() {
           </>
         ) : (
           <>
-            <AdSlot kind="banner" size="300x250" inEditor reserve />
-            <AdSlot kind="banner" size="300x250" inEditor reserve />
-            <AdSlot kind="native" inEditor reserve />
-            <AdSlot kind="banner" size="300x250" inEditor reserve />
-            <AdSlot kind="banner" size="300x250" inEditor reserve />
+            <AdSlot kind="banner" size="320x50" inEditor reserve />
+            {Array.from({ length: 9 }, (_, i) => (
+              <AdSlot key={i} kind="banner" size="320x50" inEditor reserve hideLabel />
+            ))}
           </>
         )}
       </aside>
       <aside className="ed-ads ed-ads-bottom" aria-label="Advertisements">
         <AdNote inEditor short />
         <AdSlot kind="banner" size="320x50" inEditor reserve />
+        <AdSlot kind="banner" size="320x50" inEditor reserve hideLabel />
         <AdSlot kind="banner" size="320x50" inEditor reserve hideLabel />
         <AdSlot kind="banner" size="320x50" inEditor reserve hideLabel />
       </aside>
