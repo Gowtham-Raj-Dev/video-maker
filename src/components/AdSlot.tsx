@@ -12,7 +12,7 @@ import styles from "./AdSlot.module.css";
  * - Nothing loads until the page has finished loading and the box is near the screen, so the ad
  *   never slows the page or the video tools.
  * - If no ad comes back, the box folds away instead of leaving an empty space.
- * - Never shown in the editor, inside UTubeFlow (embed / any frame), or with ?ads=off.
+ * - Shown inside UTubeFlow too (?embed=utubeflow in its frame); never in other sites' frames or with ?ads=off.
  */
 /** reserve: hold the box from the first paint (also before JS runs) and keep it even when no ad comes back. */
 type Props = ({ kind: "banner"; size: BannerSize | "responsive" } | { kind: "native" }) & { className?: string; inEditor?: boolean; reserve?: boolean; hideLabel?: boolean };
@@ -22,13 +22,18 @@ const EMPTY_CHECK_MS = 15000;
 
 export function adsAllowed(inEditor = false) {
   if (!ADSTERRA.enabled) return false;
-  try {
-    if (window.parent !== window) return false;
-  } catch {
-    return false;
-  }
   const q = location.search;
-  if (/[?&]embed=/.test(q) || /[?&]ads=off/.test(q)) return false;
+  if (/[?&]ads=off/.test(q)) return false;
+  // Inside UTubeFlow (its Video Maker page frames /create/?embed=utubeflow) ads show as on the site.
+  // Any other site framing us, or a stray ?embed= link opened on its own, gets none.
+  let framed = true;
+  try {
+    framed = window.parent !== window;
+  } catch {
+    /* keep framed */
+  }
+  const inUTubeFlow = /[?&]embed=utubeflow(&|$)/.test(q);
+  if (framed !== inUTubeFlow) return false;
   if (!inEditor && location.pathname.startsWith("/editor")) return false;
   return true;
 }

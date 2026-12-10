@@ -6,7 +6,7 @@
  * which keeps it in its box and stops it from redirecting the page.
  *
  * To turn every ad off, set `enabled` to false. To take ads off one spot, delete that <AdSlot />.
- * Ads never show in the editor or inside UTubeFlow (embed mode).
+ * Ads show inside UTubeFlow's Video Maker page too (?embed=utubeflow); never in other sites' frames or with ?ads=off.
  */
 export const ADSTERRA = {
   enabled: true,

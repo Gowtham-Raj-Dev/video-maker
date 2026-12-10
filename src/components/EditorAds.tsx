@@ -11,7 +11,8 @@ import "./editor-ads.css";
  * - wide screens (1280px+): a fixed right-hand column (no scrollbar) mixing 300×250 boxes and
  *   small 320×50 banners auto-fitted to the exact visible column height;
  * - phones and small tablets (under 1024px): compact 320×50 banners at the bottom, after the script panel;
- * - in between, and inside UTubeFlow (html.vm-noads, set before the page paints): none.
+ * - in between, with ?ads=off or in another site's frame (html.vm-noads, set before the page paints): none.
+ *   Inside UTubeFlow (?embed=utubeflow) the same ads show as on the site.
  */
 export function EditorAds() {
   const sideRef = useRef<HTMLElement>(null);

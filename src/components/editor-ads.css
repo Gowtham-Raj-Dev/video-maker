@@ -55,7 +55,7 @@
   }
 }
 
-/* Inside UTubeFlow or with ?ads=off: no ads, and the editor keeps its normal three columns. */
+/* With ?ads=off or in another site's frame: no ads, and the editor keeps its normal three columns. */
 html.vm-noads .ed-ads {
   display: none !important;
 }
