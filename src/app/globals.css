@@ -928,75 +928,9 @@ input[type="range"] {
   font-size: 13px;
   color: var(--subtle);
 }
-.hero-stage {
-  width: 100%;
-  max-width: 1840px;
-  margin: 0 auto;
-}
-.hero-side-ads {
-  display: none;
-}
 .hero-shot {
   margin-top: 56px;
-  padding-bottom: 24px;
-}
-.hero-below-ad {
-  padding-bottom: 28px;
-}
-@media (min-width: 1280px) {
-  .hero-stage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 920px) minmax(0, 1fr);
-    align-items: stretch;
-    gap: 14px;
-    padding: 0 14px;
-  }
-  .hero-stage .hero-shot {
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .hero-side-ads {
-    display: flex;
-    justify-content: center;
-    padding-top: 56px;
-    padding-bottom: 24px;
-    min-width: 0;
-  }
-  .hero-side-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    height: 100%;
-  }
-  .hero-side-items {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    flex: 1;
-    width: 100%;
-  }
-  .hero-side-item {
-    overflow: hidden;
-    border-radius: 6px;
-    flex: none;
-  }
-  .hero-side-scale {
-    transform-origin: top left;
-  }
-}
-@media (min-width: 1440px) {
-  .hero-stage {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1020px) minmax(0, 1fr);
-  }
-}
-@media (min-width: 1760px) {
-  .hero-stage {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1120px) minmax(0, 1fr);
-  }
+  padding-bottom: 72px;
 }
 
 /* The product window in the hero. */
@@ -1404,25 +1338,12 @@ input[type="range"] {
 
 .cast-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
   gap: 1px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--line);
   overflow: hidden;
-}
-.cast-cell-group {
-  display: contents;
-}
-@media (min-width: 640px) {
-  .cast-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1040px) {
-  .cast-grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
 }
 .cast-tile {
   display: grid;
@@ -1430,56 +1351,6 @@ input[type="range"] {
   padding: 14px 10px 16px;
   background: var(--surface);
   text-align: center;
-}
-.cast-ad {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px 8px;
-  min-width: 0;
-  overflow: hidden;
-  grid-column: 1 / -1;
-}
-@media (min-width: 640px) {
-  .cast-ad-4 {
-    grid-column: 1 / -1;
-  }
-  .cast-ad-2 {
-    grid-column: span 2;
-  }
-}
-@media (min-width: 1040px) {
-  .cast-ad-4 {
-    grid-column: span 4;
-  }
-  .cast-ad-2 {
-    grid-column: span 2;
-  }
-}
-.cast-ad-fit {
-  overflow: hidden;
-  border-radius: 6px;
-  flex: none;
-}
-.cast-ad-scale {
-  transform-origin: top left;
-}
-.cast-ad-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-}
-.cast-ad-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
 }
 .cast-tile strong {
   margin-top: 8px;
@@ -5096,7 +4967,7 @@ html.vm-embed {
 }
 @media (min-width: 860px) {
   .cr-make-grid {
-    grid-template-columns: 352px minmax(0, 1fr);
+    grid-template-columns: 320px minmax(0, 1fr);
   }
 }
 .cr-make-side {
@@ -5121,17 +4992,6 @@ html.vm-embed {
     border-bottom: 0;
     border-right: 1px solid var(--line);
     border-radius: 0 0 0 18px;
-  }
-}
-.cr-make-side-ads {
-  display: none;
-}
-@media (min-width: 860px) {
-  .cr-make-side-ads {
-    display: grid;
-    gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
   }
 }
 .cr-make-main {
@@ -6395,16 +6255,6 @@ html.vm-embed {
   .cv-tl-bar-right {
     flex: none;
   }
-}
-/* Ad rows between home sections (components/AdRow.tsx): no big empty gaps around them. */
-.section:has(+ [data-ad-row]) {
-  padding-bottom: 36px;
-}
-[data-ad-row] + .section {
-  padding-top: 36px;
-}
-[data-ad-row] {
-  padding-block: 12px;
 }
 /* /create/ "Your videos": the thumbnail stays inside its 170px box whatever the video's shape. */
 .cr-thumb {

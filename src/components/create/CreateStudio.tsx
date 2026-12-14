@@ -19,7 +19,6 @@ import {
   type CreateSettings, type RenderProgress, type ScriptSource,
 } from "@/lib/create";
 import { SITE } from "@/lib/site";
-import { AdRow } from "@/components/AdRow";
 import { PopupBlockedError, isEmbeddedInUTubeFlow, linkToUTubeFlowParent, sendToUTubeFlow, sendToUTubeFlowParent, watchUTubeFlowLink } from "@/lib/utubeflow";
 import { CreateVideoModal, type CreateRequest } from "./CreateVideoModal";
 import { CastEditor, KeyConnect, LookControls } from "./parts";
@@ -428,10 +427,6 @@ export function CreateStudio() {
             <li><span>4</span><b>Download or post</b><small>MP4 + subtitles, YouTube title and tags, send to UTubeFlow.</small></li>
           </ol>
 
-          <div style={{ marginBlock: 16 }}>
-            <AdRow max={4} />
-          </div>
-
           <section className="cr-videos">
             <div className="cr-videos-head">
               <h2>Your videos</h2>
@@ -488,17 +483,8 @@ export function CreateStudio() {
             )}
           </section>
 
-          <div style={{ marginBlock: 16 }}>
-            <AdRow kind="native" max={4} />
-          </div>
-
           <OwnCharacterCard />
         </main>
-      )}
-      {view === "home" && (
-        <div style={{ paddingBlock: "8px 24px" }}>
-          <AdRow max={4} />
-        </div>
       )}
 
       {view === "result" && active && (
@@ -582,11 +568,6 @@ export function CreateStudio() {
 
         </main>
       )}
-      {view === "result" && active && (
-        <div style={{ paddingBlock: "8px 32px" }}>
-          <AdRow max={4} mobileCount={6} />
-        </div>
-      )}
 
       {view === "make" && modal && (
         <>
@@ -608,9 +589,6 @@ export function CreateStudio() {
               embedded={embedded}
             />
           </main>
-          <div style={{ paddingBlock: "8px 32px" }}>
-            <AdRow max={4} mobileCount={6} />
-          </div>
         </>
       )}
 

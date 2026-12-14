@@ -1,9 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { AdRow } from "@/components/AdRow";
-import { CastAdTile } from "@/components/CastGridAds";
 import { Figure } from "@/components/Figure";
-import { HeroBelowAd, HeroSideAds } from "@/components/HeroSideAds";
 import { OwnCharacterCard } from "@/components/OwnCharacter";
 import { HeroProduct } from "@/components/HeroProduct";
 import { Logo } from "@/components/Logo";
@@ -94,15 +91,8 @@ export default function Home() {
             </div>
             <p className="hero-meta">No sign-up · No watermark · Runs in your browser with your own Gemini API key</p>
           </div>
-          <div className="hero-stage">
-            <HeroSideAds side="left" />
-            <div className="wrap hero-shot">
-              <HeroProduct />
-            </div>
-            <HeroSideAds side="right" />
-          </div>
-          <div className="wrap hero-below-ad">
-            <HeroBelowAd />
+          <div className="wrap hero-shot">
+            <HeroProduct />
           </div>
         </section>
 
@@ -135,8 +125,6 @@ export default function Home() {
             </div>
           </div>
         </section>
-
-        <AdRow />
 
         <section id="make" className="section">
           <div className="wrap">
@@ -173,8 +161,6 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow />
-
         <section id="cast" className="section">
           <div className="wrap">
             <div className="section-head">
@@ -183,61 +169,26 @@ export default function Home() {
                 {CHARACTERS.length} characters in two drawing styles, each with a voice of their own (from {VOICES.length}). Write any name in your script and someone steps in — recast them any time. New faces are added regularly.
               </p>
             </div>
-            {STYLES.map((style) => {
-              const groupChars = CHARACTERS.filter((c) => c.style === style.id);
-              const chunks: Array<typeof groupChars> = [];
-              for (let i = 0; i < groupChars.length; i += 4) chunks.push(groupChars.slice(i, i + 4));
-              return (
-                <div key={style.id} className="cast-group">
-                  <div className="cast-group-head">
-                    <h3>{style.name}</h3>
-                    <p>{style.blurb} · {groupChars.length} characters</p>
-                  </div>
-                  <div className="cast-grid">
-                    {chunks.map((chunk, ci) => {
-                      const charsEl = chunk.map((c) => (
-                        <div key={c.id} className="cast-tile">
-                          <Figure id={c.id} height={140} />
-                          <strong>{c.name}</strong>
-                          <span>{c.blurb}</span>
-                        </div>
-                      ));
-                      if (chunk.length < 4) {
-                        return (
-                          <div key={`tail-${ci}`} className="cast-cell-group">
-                            {charsEl}
-                            {Array.from({ length: 3 }, (_, i) => (
-                              <CastAdTile key={`end-${style.id}-${i}`} span={2} variant={i} />
-                            ))}
-                          </div>
-                        );
-                      }
-                      const adEl = <CastAdTile key={`ad-${style.id}-${ci}`} span={4} variant={ci} />;
-                      return (
-                        <div key={`row-${ci}`} className="cast-cell-group">
-                          {ci % 2 === 1 ? (
-                            <>
-                              {adEl}
-                              {charsEl}
-                            </>
-                          ) : (
-                            <>
-                              {charsEl}
-                              {adEl}
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+            {STYLES.map((style) => (
+              <div key={style.id} className="cast-group">
+                <div className="cast-group-head">
+                  <h3>{style.name}</h3>
+                  <p>{style.blurb} · {CHARACTERS.filter((c) => c.style === style.id).length} characters</p>
                 </div>
-              );
-            })}
+                <div className="cast-grid">
+                  {CHARACTERS.filter((c) => c.style === style.id).map((c) => (
+                    <div key={c.id} className="cast-tile">
+                      <Figure id={c.id} height={140} />
+                      <strong>{c.name}</strong>
+                      <span>{c.blurb}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
             <OwnCharacterCard />
           </div>
         </section>
-
-        <AdRow kind="native" />
 
         <section id="utubeflow" className="section">
           <div className="wrap">
@@ -266,8 +217,6 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow />
-
         <section id="languages" className="section">
           <div className="wrap">
             <div className="section-head">
@@ -284,8 +233,6 @@ export default function Home() {
             </div>
           </div>
         </section>
-
-        <AdRow kind="native" />
 
         <section id="how" className="section">
           <div className="wrap">
@@ -305,8 +252,6 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow />
-
         <section className="section">
           <div className="wrap">
             <div className="section-head">
@@ -324,8 +269,6 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow kind="native" />
-
         <section className="section">
           <div className="wrap">
             <div className="privacy">
@@ -342,8 +285,6 @@ export default function Home() {
           </div>
         </section>
 
-        <AdRow />
-
         <section id="faq" className="section">
           <div className="wrap" style={{ maxWidth: 860 }}>
             <h2 className="section-title" style={{ marginBottom: 32 }}>Questions</h2>
@@ -357,8 +298,6 @@ export default function Home() {
             </div>
           </div>
         </section>
-
-        <AdRow />
 
         <section className="section" style={{ paddingTop: 24 }}>
           <div className="wrap">

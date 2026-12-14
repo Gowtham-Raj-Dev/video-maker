@@ -2,8 +2,6 @@
 
 import { ArrowLeft, Captions, Check, ChevronDown, Clapperboard, Copy, ExternalLink, LayoutTemplate, Loader2, PenLine, RefreshCw, Sparkles, Square, Upload, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AdNote } from "@/components/AdNote";
-import { AdSlot, adsAllowed } from "@/components/AdSlot";
 import { Avatar } from "@/components/Avatar";
 import { Select, type Option } from "@/components/Select";
 import { BACKGROUNDS } from "@/engine/backgrounds";
@@ -90,16 +88,12 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
-  const [showSideAds, setShowSideAds] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const keyRef = useRef<HTMLDivElement>(null);
   const topicRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [stage]);
-  useEffect(() => {
-    setShowSideAds(adsAllowed());
-  }, []);
   const keys = splitKeys(keysText);
   const characters = s.mode === "characters";
   const language = LANGUAGES.find((l) => l.id === s.language) ?? LANGUAGES[0];
@@ -540,14 +534,6 @@ export function CreateVideoModal({ initialTopic, initialMode, initialSource, key
             fonts={fonts}
             tag={stage === "review" ? "Preview · free voice (MP4 uses AI voice)" : source === "gemini" || source === "paste" ? "Sample · your script comes next" : "Preview · free browser voice"}
           />
-          {showSideAds && (
-            <div className="cr-make-side-ads" aria-label="Advertisements">
-              <AdNote short />
-              <AdSlot kind="banner" size="320x50" />
-              <AdSlot kind="banner" size="300x250" hideLabel />
-              <AdSlot kind="banner" size="320x50" hideLabel />
-            </div>
-          )}
         </aside>
 
         <div className="cr-make-main">

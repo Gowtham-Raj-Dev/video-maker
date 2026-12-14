@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdRow } from "@/components/AdRow";
-import { AdSlot } from "@/components/AdSlot";
 import { Logo } from "@/components/Logo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -38,9 +36,6 @@ export default function CommunityPage() {
       </header>
 
       <main style={{ paddingTop: 24, paddingBottom: 48 }}>
-        <div className="wrap" style={{ paddingBottom: 20 }}>
-          <AdSlot kind="banner" size="responsive" />
-        </div>
         <CommunityBoard
           site="videomaker.codelove.in"
           siteName="Video Maker"
@@ -51,9 +46,6 @@ export default function CommunityPage() {
           accent="#ff5b24"
           accentInk="#ffffff"
         />
-        <div style={{ paddingTop: 28 }}>
-          <AdRow />
-        </div>
       </main>
       <SiteFooter />
     </>

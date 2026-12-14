@@ -32,7 +32,6 @@ import {
 } from "@/engine/types";
 import { cachedVoices, recordVoices, type LineVoice } from "@/engine/voice";
 import { SITE } from "@/lib/site";
-import { EditorAds } from "@/components/EditorAds";
 import { UTUBEFLOW_URL, isEmbeddedInUTubeFlow, linkToUTubeFlowParent, sendToUTubeFlow, sendToUTubeFlowParent } from "@/lib/utubeflow";
 
 type Tab = "projects" | "templates" | "script" | "cast" | "scene" | "captions" | "audio" | "key" | "export" | "line";
@@ -2596,7 +2595,6 @@ export function Editor() {
             musicLabel={musicLabel}
           />
         </main>
-        <EditorAds />
       </div>
 
       {/* New Video Wizard ("Make with New Video" + AI/Copy-Paste + Key Connection + Voice Generation) */}
